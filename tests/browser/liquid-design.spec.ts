@@ -355,11 +355,11 @@ test('keyboard brief fields have one stable focus outline and dialog dismissal r
 test('public forms, project detail, source cards and team cards visibly settle with stable fields', async ({page}, info) => {
   test.setTimeout(60000);
   await page.goto('/report');
-  const report = page.locator('main.wrap > .panel');
+  const report = page.locator('main.wrap form.customer-form');
   await expect(page.getByRole('heading', {name: 'Report a concern', exact: true})).toBeVisible();
   await paperCard(report);
   await provesEntrance(report);
-  const record = page.getByLabel('Record ID', {exact: true});
+  const record = page.getByLabel('Link to the project', {exact: true});
   await record.focus();
   await page.keyboard.press('Tab');
   await stableKeyboardFocus(page, record);

@@ -6,7 +6,7 @@ import {Dialog,DialogTrigger,DialogContent,DialogHeader,DialogTitle,DialogDescri
 import {label} from '@/lib/catalog';
 import {emptyFilters,type Filters} from '@/lib/discovery';
 
-type Props={filters:Filters;query:string;onQuery:(value:string)=>void;onChange:(value:Partial<Filters>)=>void;onReset:()=>void;count:number;categories:string[];technologies:string[];pending?:boolean;workspace?:boolean;compact?:boolean;saved?:boolean;illustrative?:boolean;liveDemo?:boolean;sortOptions?:{value:string;label:string}[]};
+type Props={filters:Filters;query:string;onQuery:(value:string)=>void;onChange:(value:Partial<Filters>)=>void;onReset:()=>void;count?:number;categories:string[];technologies:string[];pending?:boolean;workspace?:boolean;compact?:boolean;saved?:boolean;illustrative?:boolean;liveDemo?:boolean;sortOptions?:{value:string;label:string}[]};
 export default function BrowseToolbar({filters,query,onQuery,onChange,onReset,count,categories,technologies,pending=false,workspace=false,compact=false,saved=false,illustrative=false,liveDemo=true,sortOptions=[{value:'relevance',label:'Most relevant'},{value:'newest',label:'Newest first'},{value:'updated',label:'Recently updated'}]}:Props){
  const [open,setOpen]=useState(false),[draft,setDraft]=useState(filters);
  const filterId=useId();
@@ -64,6 +64,6 @@ export default function BrowseToolbar({filters,query,onQuery,onChange,onReset,co
  return <section className={`browse-toolbar${workspace?' workspace-browse-toolbar':''}${compact?' browse-toolbar-compact':''}`} aria-label="Project search and filters" aria-busy={pending}>
   {workspace?<div ref={anchor} style={dock?{height:dock.height}:undefined}>{!dock&&actions}</div>:actions}
   {dock&&createPortal(actions,dock.target)}
-  <div className="browse-results"><span role="status" aria-live="polite">{pending?'Updating results…':`${count} ${saved?'saved ':''}project${count===1?'':'s'}`}{illustrative&&' · sample data'}</span>{selected.length>0&&<div className="browse-chips" aria-label="Active filters">{selected.map(([key,text])=><button key={key} className="browse-chip" disabled={pending} aria-label={`Remove ${text}`} onClick={()=>{if(key==='q')onQuery('');onChange({[key]:key==='liveDemo'?false:''})}}>{text}<X size={13} aria-hidden="true"/></button>)}<button className="link" onClick={onReset}>Clear all</button></div>}</div>
+  <div className="browse-results"><span role="status" aria-live="polite">{pending?'Updating results…':count===undefined?'Results unavailable':`${count} ${saved?'saved ':''}project${count===1?'':'s'}`}{illustrative&&' · sample data'}</span>{selected.length>0&&<div className="browse-chips" aria-label="Active filters">{selected.map(([key,text])=><button key={key} className="browse-chip" disabled={pending} aria-label={`Remove ${text}`} onClick={()=>{if(key==='q')onQuery('');onChange({[key]:key==='liveDemo'?false:''})}}>{text}<X size={13} aria-hidden="true"/></button>)}<button className="link" onClick={onReset}>Clear all</button></div>}</div>
  </section>;
 }

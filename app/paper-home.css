@@ -257,7 +257,6 @@ body .paper-home-hero .paper-home-search button:focus-visible { outline-color: v
 .paper-project>p{font-size:16px;line-height:1.55;color:var(--home-muted);margin:10px 0 14px}
 .paper-project-byline{display:flex;justify-content:space-between;gap:12px;align-items:center}
 .paper-project-byline a{display:inline-flex;align-items:center;gap:8px;min-height:44px;color:var(--home-ink);font-size:13px;text-decoration:none}
-.paper-project-byline>a:last-child{min-width:44px;justify-content:flex-end}
 .paper-project-byline .paper-maker-avatar{background:var(--home-line);color:var(--home-ink)}
 .paper-no-results{padding:64px 24px;background:var(--home-surface);text-align:center;border-radius:var(--paper-radius-surface,8px)}
 .paper-no-results>svg{margin-inline:auto;color:var(--home-muted)}

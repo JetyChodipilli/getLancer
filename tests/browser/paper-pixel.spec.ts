@@ -55,7 +55,7 @@ test('@cross-browser public exhibition exposes real projects and all four discov
   }
   const featured = page.getByRole('region', {name: 'Featured project demos', exact: true});
   await expect(featured).toBeVisible();
-  const project = featured.getByRole('link', {name: 'Open project', exact: true}).first();
+  const project = featured.getByRole('link', {name: 'Explore Stockroom', exact: true});
   await expect(project).toHaveAttribute('href', /^\/products\/[a-z0-9-]+$/);
   await expect(page.getByText(/illustrative|sample data/i).first()).toBeVisible();
   await expect(page.getByRole('heading', {name: 'Small pieces. Better products.', exact: true})).toBeVisible();
@@ -124,7 +124,7 @@ test('project search, filter removal and browser back retain confirmed URL state
   await expect(page).toHaveURL(/q=Stockroom/);
   await expect(page.locator('.paper-home-hero img')).toHaveCount(0);
   await expect(page.locator('.paper-project-grid .paper-project')).toHaveCount(1);
-  await expect(page.locator('.paper-project-grid').getByRole('link', {name: 'Stockroom', exact: true})).toBeVisible();
+  await expect(page.locator('.paper-project-grid').getByRole('link', {name: 'Explore Stockroom', exact: true})).toBeVisible();
   await page.getByRole('button', {name: /^Filters/}).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Business category', {exact: true}).selectOption('Inventory');

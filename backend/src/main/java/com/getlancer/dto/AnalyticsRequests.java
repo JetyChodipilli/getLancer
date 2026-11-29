@@ -28,6 +28,7 @@ public final class AnalyticsRequests {
       @Min(0) @Max(100000) Integer resultCount,
       @Min(0) @Max(100000) Integer rankPosition,
       @Min(0) @Max(100000) Integer queryLength,
+      @Min(2) @Max(2) Integer searchCriteriaVersion,
       @Pattern(regexp = "explore|product|builder|inquiry|other") String sourcePage,
       @Pattern(regexp = "direct|organic|social|referral|builder_share|founder_outreach|agency_referral") String acquisitionSource,
       @Pattern(regexp = "youtube|loom|vimeo|external") String provider,

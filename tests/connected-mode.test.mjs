@@ -11,13 +11,23 @@ const previous={APP_ENV:process.env.APP_ENV,BACKEND_URL:process.env.BACKEND_URL,
 const env={ASSETS:{fetch:async()=>new Response('Not found',{status:404})}};
 const ctx={waitUntil(){},passThroughOnException(){}};
 let failure=false;
+let catalogueFailure=0;
 let items=[];
 const requests=[];
 const server=createServer((req,res)=>{
   requests.push(req.url);
   res.setHeader('Content-Type','application/json');
   if(failure){res.writeHead(503);res.end(JSON.stringify({error:{code:'SERVICE_UNAVAILABLE',message:'Unavailable'}}));return;}
-  if(req.url.startsWith('/api/v1/products?'))res.end(JSON.stringify({items,totalItems:items.length,totalPages:items.length?1:0}));
+  if(req.url.startsWith('/api/v1/products?')){
+    if(catalogueFailure){
+      res.writeHead(catalogueFailure,{'X-Request-ID':'catalogue-fixture-reference'});
+      res.end(JSON.stringify(catalogueFailure===200?{items:null,totalItems:0,totalPages:0}:{error:{message:'Private upstream diagnostic'}}));
+      return;
+    }
+    const query=new URL(req.url,'http://127.0.0.1').searchParams.get('q')?.toLowerCase();
+    const matches=query?items.filter(item=>item.title.toLowerCase().includes(query)):items;
+    res.end(JSON.stringify({items:matches,totalItems:matches.length,totalPages:matches.length?1:0}));
+  }
   else if(req.url==='/api/v1/college-projects/bookmark-project')res.end(JSON.stringify({id:'actual-project',education:{}}));
   else if(req.url==='/api/v1/education-releases/10000000-0000-4000-8000-000000000001/source-offer')res.end(JSON.stringify({release:{productId:'a-different-project'}}));
   else if(req.url==='/api/v1/auth/providers')res.end(JSON.stringify({google:false,github:false}));
@@ -43,20 +53,65 @@ function renderedError({r,html}){
 
 test('connected empty catalog stays empty and never substitutes sample products',async()=>{
   const {r,html}=await page('/');assert.equal(r.status,200);noDemo(html);
+  assert.ok(html.includes('data-catalog-state="empty"'));
   assert.equal((html.match(/<article[^>]*class="paper-project"/g)||[]).length,0);
   assert.ok(requests.some(path=>path.startsWith('/api/v1/products?')));
   assert.match(html,/href="\/workspace"/);
 });
 
-test('connected discovery renders only records returned by the API',async()=>{
-  items=[{id:'real-id',slug:'actual-build',title:'Actual Builder Product',summary:'A database-backed listing',description:'Delivered software',category:'Inventory',technology:'React',builder:'Actual Builder',builderSlug:'actual-builder',projectType:'SAAS',availability:'AVAILABLE_NOW',contribution:'Built the product',approvalStatus:'APPROVED',lifecycleStatus:'ACTIVE',visibility:'PUBLIC',availableForSimilarWork:true,updatedAt:'2026-09-30T00:00:00Z'}];
-  try{const {r,html}=await page('/');assert.equal(r.status,200);assert.match(html,/Actual Builder Product/);noDemo(html);}finally{items=[];}
+const actualProduct={id:'real-id',slug:'actual-build',title:'Actual Builder Product',summary:'A database-backed listing',description:'Delivered software',category:'Inventory',technology:'React',builder:'Actual Builder',builderSlug:'actual-builder',projectType:'SAAS',availability:'AVAILABLE_NOW',contribution:'Built the product',approvalStatus:'APPROVED',lifecycleStatus:'ACTIVE',visibility:'PUBLIC',availableForSimilarWork:true,updatedAt:'2026-09-30T00:00:00Z'};
+
+test('connected discovery features API products with or without unrelated URL parameters',async()=>{
+  items=[actualProduct];
+  try{
+    for(const path of ['/','/?utm_source=test']){
+      const start=requests.length;
+      const {r,html}=await page(path);
+      assert.equal(r.status,200);
+      assert.match(html,/aria-label="Featured project demos"/);
+      assert.match(html,/Actual Builder Product/);
+      noDemo(html);
+      assert.equal(requests.slice(start).filter(url=>url.startsWith('/api/v1/products?')).length,1,path);
+    }
+  }finally{items=[];}
+});
+
+test('connected project search uses one catalogue request and renders only matching products',async()=>{
+  items=[actualProduct,{...actualProduct,id:'metrics-id',slug:'metrics-console',title:'Observability Dashboard'}];
+  try{
+    const start=requests.length;
+    const {r,html}=await page('/?q=observability');
+    assert.equal(r.status,200);
+    const catalogueRequests=requests.slice(start).filter(url=>url.startsWith('/api/v1/products?'));
+    assert.deepEqual(catalogueRequests.map(url=>new URL(url,'http://127.0.0.1').searchParams.get('q')),['observability']);
+    assert.match(html,/Observability Dashboard/);
+    assert.doesNotMatch(html,/Actual Builder Product|aria-label="Featured project demos"/);
+    assert.ok(html.includes('data-catalog-state="ready"'));
+    assert.ok(html.includes('/products/metrics-console?from=q%3Dobservability%26sort%3Drelevance'));
+    noDemo(html);
+  }finally{items=[];}
+});
+
+test('connected search preserves filters and shows a correlated retry for bad responses',async()=>{
+  for(const status of [200,404,429,503]){
+    catalogueFailure=status;
+    try{
+      const {html}=await page('/?q=observability&technology=React');
+      assert.ok(html.includes('data-catalog-state="unavailable"'),String(status));
+      assert.ok(html.includes('Try loading again'));
+      assert.ok(html.includes('catalogue-fixture-reference'));
+      assert.ok(html.includes('observability'));
+      assert.ok(!html.includes('No projects found.'));
+      assert.ok(!html.includes('Private upstream diagnostic'));
+      noDemo(html);
+    }finally{catalogueFailure=0;}
+  }
 });
 
 test('configured backend failures produce errors, never demo listings or fake accounts',async()=>{
   failure=true;
   try{
-    const home=await page('/');renderedError(home);noDemo(home.html);
+    const home=await page('/');assert.ok(home.html.includes('data-catalog-state="unavailable"'));noDemo(home.html);
     const account=await page('/api/v1/me');assert.equal(account.r.status,503);assert.equal(JSON.parse(account.html).error.code,'SERVICE_UNAVAILABLE');
     const project=await page('/products/stockroom');renderedError(project);assert.doesNotMatch(project.html,/Illustrative project/);
   }finally{failure=false;}

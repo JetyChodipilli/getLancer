@@ -4,14 +4,19 @@ import {api,ApiError} from '@/lib/api';
 function uncertain(problem:unknown){return !(problem instanceof ApiError)||problem.status===0||problem.status>=500;}
 type Proof={id:string;url:string;alt:string};
 type ProofRequest=typeof api&{isCurrent?:()=>boolean};
-export default function ProofEditor({product,onChange,request=api}:{product:{id:string;approvalStatus:string};onChange:()=>unknown;request?:ProofRequest}){
+export default function ProofEditor({product,onChange,request=api,onDraftChange}:{product:{id:string;approvalStatus:string};onChange:()=>unknown;request?:ProofRequest;onDraftChange?:(dirty:boolean)=>void}){
  const [items,setItems]=useState<Proof[]>([]),[busy,setBusy]=useState(true),[progress,setProgress]=useState<number|null>(null),[error,setError]=useState(''),[message,setMessage]=useState(''),[needsReload,setNeedsReload]=useState(false),[pendingUpload,setPendingUpload]=useState('');
- const generation=useRef(0),readGeneration=useRef(0),working=useRef(false),xhrRef=useRef<XMLHttpRequest|null>(null);
+ const generation=useRef(0),readGeneration=useRef(0),working=useRef(false),xhrRef=useRef<XMLHttpRequest|null>(null),savedProof=useRef<Proof[]>([]);
  const editable=['DRAFT','CHANGES_REQUESTED'].includes(product.approvalStatus),blocked=busy||needsReload||!!pendingUpload;
  const current=(run:number)=>run===generation.current&&request.isCurrent?.()!==false;
- async function reload(run=generation.current){const read=++readGeneration.current;try{const data:{items:Proof[]}=await request('/developer/products/'+product.id+'/proof');if(!current(run)||read!==readGeneration.current)return;setItems(data.items);setNeedsReload(false);}catch(problem){if(current(run)&&read===readGeneration.current)setNeedsReload(true);throw problem;}}
- function denied(problem:unknown){if(problem instanceof ApiError&&[401,403].includes(problem.status)){setItems([]);setPendingUpload('');setNeedsReload(true);return true;}return false;}
- useEffect(()=>{let live=true;const run=++generation.current;queueMicrotask(()=>{if(!live)return;setItems([]);setPendingUpload('');setMessage('');setError('');setBusy(true);void reload(run).catch(problem=>{if(current(run)){denied(problem);setError((problem as Error).message);}}).finally(()=>{if(current(run))setBusy(false);});});return()=>{live=false;generation.current++;xhrRef.current?.abort();};},[product.id,request]);
+ async function reload(run=generation.current){const read=++readGeneration.current;try{const data:{items:Proof[]}=await request('/developer/products/'+product.id+'/proof');if(!current(run)||read!==readGeneration.current)return;savedProof.current=data.items;setItems(data.items);setNeedsReload(false);}catch(problem){if(current(run)&&read===readGeneration.current)setNeedsReload(true);throw problem;}}
+ function denied(problem:unknown){if(problem instanceof ApiError&&[401,403].includes(problem.status)){savedProof.current=[];setItems([]);setPendingUpload('');setNeedsReload(true);return true;}return false;}
+ useEffect(()=>{let live=true;const run=++generation.current;queueMicrotask(()=>{if(!live)return;savedProof.current=[];setItems([]);setPendingUpload('');setMessage('');setError('');setBusy(true);void reload(run).catch(problem=>{if(current(run)){denied(problem);setError((problem as Error).message);}}).finally(()=>{if(current(run))setBusy(false);});});return()=>{live=false;generation.current++;xhrRef.current?.abort();};},[product.id,request]);
+ useEffect(()=>{
+  if(!onDraftChange)return;
+  const original=savedProof.current;
+  onDraftChange(!!pendingUpload||progress!==null||items.length!==original.length||items.some((item,index)=>item.id!==original[index]?.id||item.alt!==original[index]?.alt));
+ },[items,onDraftChange,pendingUpload,progress]);
  async function refresh(message:string,run:number){if(!current(run))return;setMessage(message);setNeedsReload(true);await reload(run);if(!current(run))return;setNeedsReload(true);const refreshed=await onChange();if(!current(run))return;if(refreshed===false){setError('Current workspace details could not be refreshed. Reload proof images before another change.');return;}setNeedsReload(false);}
  async function complete(uploadId:string,run:number){try{await request('/developer/products/'+product.id+'/media/complete',{method:'POST',body:JSON.stringify({uploadId,altText:'Project screenshot'})});}catch(problem){if(current(run)&&problem instanceof ApiError&&[400,404,410].includes(problem.status))setPendingUpload('');throw problem;}if(!current(run))return;setPendingUpload('');await refresh('Image upload confirmed. Add a description and save.',run);}
  async function confirm(uploadId:string,run:number){

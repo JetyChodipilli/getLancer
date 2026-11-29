@@ -25,7 +25,7 @@ async function login(page:Page,actor:'client'|'builder'|'admin'){
 const call=(page:Page,path:string,body?:unknown)=>page.request.fetch('/api/v1'+path,{method:body?'POST':'GET',data:body,headers:{Origin:'http://localhost:3000','X-Requested-With':'getlancer'}});
 async function reflow(page:Page){expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width+1);}
 
-test('real private ZIP release, MFA review, buyer consent and disabled checkout preserve isolation',async({page,browser},info)=>{
+test('real private ZIP release, MFA review and the payment hold preserve isolation',async({page,browser},info)=>{
  const template=fixture.commerce[info.project.name],source=sourceFixture();
  const options={viewport:info.project.use.viewport,isMobile:info.project.use.isMobile,hasTouch:info.project.use.hasTouch,baseURL:'http://localhost:3000'};
  const sellerContext=await browser.newContext(options),adminContext=await browser.newContext(options);
@@ -56,8 +56,9 @@ test('real private ZIP release, MFA review, buyer consent and disabled checkout 
   await record.getByLabel('Decision for version 1.0.0',{exact:true}).selectOption('APPROVE');await record.getByLabel('Review reason for version 1.0.0',{exact:true}).fill('CI inspected actual package bytes, source manifest and license notices without executing the source.');
   for(const checkbox of await record.getByRole('checkbox').all())await checkbox.check();await record.getByRole('button',{name:'Record package review',exact:true}).click();await expect(record.getByText('Approved',{exact:true})).toBeVisible();await reflow(admin);
   await page.goto('/templates/'+template.slug);await expect(page.getByRole('heading',{name:template.title,exact:true})).toBeVisible();await reflow(page);
-  await page.getByRole('button',{name:'Review license & buy',exact:true}).click();const license=page.getByRole('dialog');
-  await expect(license.getByRole('button',{name:'Accept license & continue to payment',exact:true})).toBeDisabled();await license.getByRole('checkbox').check();await license.getByRole('button',{name:'Accept license & continue to payment',exact:true}).click();await expect(license.getByRole('alert')).toContainText(/operator|not configured|requires/i);
+  await expect(page.locator('.commerce-checkout-card').getByRole('status')).toContainText(/operator|not configured|requires/i);
+  await expect(page.getByRole('button',{name:'Review license & buy',exact:true})).toHaveCount(0);
+  await expect(page.getByRole('dialog',{name:'Review your license'})).toHaveCount(0);
   expect((await (await call(page,'/me/template-purchases')).json()).items).toEqual([]);expect(gatewayRequests).toEqual([]);
   await seller.getByRole('button',{name:'Archive listing',exact:true}).click();await seller.getByRole('dialog').getByRole('button',{name:'Archive source listing',exact:true}).click();await expect(seller.getByRole('dialog')).not.toBeVisible();
   expect((await call(page,'/templates/'+template.slug)).status()).toBe(404);expect(errors).toEqual([]);

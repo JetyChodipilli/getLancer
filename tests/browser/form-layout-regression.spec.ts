@@ -33,7 +33,7 @@ test('inquiry and report labels, hints and controls keep consistent spacing', as
 
   await page.goto('/report');
   const report = page.locator('main form');
-  for (const id of ['targetType', 'targetId', 'reason']) {
+  for (const id of ['targetType', 'projectLink', 'reason']) {
     await labelGap(report.locator('label[for="'+id+'"]'), report.locator('#'+id));
   }
   const detail = report.getByLabel('What happened?', {exact: true});

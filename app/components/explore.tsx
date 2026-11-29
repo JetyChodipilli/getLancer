@@ -4,7 +4,7 @@ import {useEffect, useId, useRef, useState, useTransition} from 'react';
 import {useRouter} from 'next/navigation';
 import Link from 'next/link';
 import {demoProjectPath,demoPublishingPath} from '@/lib/demo-links';
-import {ArrowRight, ArrowUpRight, Bookmark, Check, CheckCircle2, Code2, Search, X} from 'lucide-react';
+import {ArrowRight, ArrowUpRight, Bookmark, Check, CheckCircle2, Code2, RotateCcw, Search, X} from 'lucide-react';
 import BrowseToolbar from './browse-toolbar';
 import DiscoveryDock from './discovery-dock';
 import Preview from './preview';
@@ -14,6 +14,10 @@ import {api,accountApi,ApiError} from '@/lib/api';
 import {track} from '@/lib/analytics';
 import {emptyFilters, filterParams, type Filters} from '@/lib/discovery';
 import type {Catalog} from '@/lib/server';
+
+function searchCriteria(filters:Filters){
+ return JSON.stringify([filters.q.trim(),filters.category,filters.technology,filters.projectType,filters.availability,filters.liveDemo]);
+}
 
 /** A small, local control preview. It never writes to an account or server. */
 function ComponentSpecimen() {
@@ -32,7 +36,7 @@ function ComponentSpecimen() {
  </div>;
 }
 
-export default function Explore({items, preview, totalItems, totalPages, filters, featured}:Catalog & {featured:Catalog['items']}) {
+export default function Explore({items, preview, totalItems, totalPages, filters, catalogFailure}:Catalog & {catalogFailure?:{message:string;reference:string}}) {
  const {categories,technologies}=useTaxonomy(preview);
  const heroSearch=useRef<HTMLFormElement>(null);
  const router=useRouter();
@@ -53,6 +57,9 @@ export default function Explore({items, preview, totalItems, totalPages, filters
  const [loadedSavedIds,setLoadedSavedIds]=useState('');
  const savedReady=preview||loadedSavedIds===visibleIds;
  const refined=!!(filters.q||filters.category||filters.technology||filters.projectType||filters.availability||filters.liveDemo||filters.page||filters.sort!=='relevance');
+ const criteria=searchCriteria(filters),requestedCriteria=useRef<string|null>(null),seenCriteria=useRef<string|null>(null);
+ const hasCriteria=!!(filters.q.trim()||filters.category||filters.technology||filters.projectType||filters.availability||filters.liveDemo);
+ const returnQuery=refined?new URLSearchParams({from:filterParams(filters).toString()}).toString():'';
 
  useEffect(()=>{
   if(preview||!visibleIds)return;
@@ -70,14 +77,25 @@ export default function Explore({items, preview, totalItems, totalPages, filters
   return()=>controller.abort();
  },[preview,visibleIds]);
  useEffect(()=>{
-  if(preview)return;
-  const searched=!!(filters.q||filters.category||filters.technology||filters.projectType||filters.availability||filters.liveDemo);
-  track(searched?'search_performed':'home_view',undefined,searched?{resultCount:totalItems,queryLength:filters.q.length}:{});
+  if(preview||catalogFailure)return;
+  const previous=seenCriteria.current;
+  if(previous!==criteria){
+   if(hasCriteria&&(requestedCriteria.current===criteria||previous===null&&filters.page===0)){
+    track('search_performed',undefined,{resultCount:totalItems,queryLength:filters.q.trim().length,searchCriteriaVersion:2});
+   }else if(previous===null&&!hasCriteria&&filters.page===0&&filters.sort==='relevance')track('home_view');
+   seenCriteria.current=criteria;
+   requestedCriteria.current=null;
+  }
+ },[preview,catalogFailure,criteria,hasCriteria,totalItems,filters.q,filters.page,filters.sort]);
+ useEffect(()=>{
+  if(preview||catalogFailure)return;
   items.forEach(product=>track('product_impression',product.id));
- },[items,preview,filters.q,filters.category,filters.technology,filters.projectType,filters.availability,filters.liveDemo,totalItems]);
+ },[items,preview,catalogFailure]);
 
  function update(change:Partial<Filters>) {
-  const target='/?'+filterParams({...filters,page:0,...change})+'#project-collection';
+  const next={...filters,page:0,...change},nextCriteria=searchCriteria(next);
+  if(nextCriteria!==criteria)requestedCriteria.current=nextCriteria;
+  const target='/?'+filterParams(next)+'#project-collection';
   if(!window.crypto?.subtle){window.location.assign(target);return;}
   startTransition(()=>router.push(target,{scroll:true}));
  }
@@ -129,8 +147,8 @@ export default function Explore({items, preview, totalItems, totalPages, filters
     )}
     <div className="paper-home-frame">{discovery}</div>
    </div>
-   {!refined && (featured.length > 0 || preview) && <div className="paper-home-frame">
-    {featured.length > 0 && <ProjectStack products={featured}/>}
+   {!refined && (items.length > 0 || preview) && <div className="paper-home-frame">
+    {items.length > 0 && <ProjectStack products={items}/>}
     {preview && <p className="paper-sample-note">Illustrative projects and creators. <Link prefetch={false} href="/preview/workspace">Explore the workspace preview <ArrowUpRight size={14} aria-hidden="true"/></Link></p>}
    </div>}
   </section>
@@ -143,19 +161,22 @@ export default function Explore({items, preview, totalItems, totalPages, filters
    </div>
   </div>}
 
-  <section className="paper-collection paper-home-frame" id="project-collection" aria-labelledby="paper-collection-title" tabIndex={-1}>
+  <section className="paper-collection paper-home-frame" id="project-collection" aria-labelledby="paper-collection-title" data-catalog-state={catalogFailure?'unavailable':items.length?'ready':'empty'} tabIndex={-1}>
    <div className="paper-collection-heading"><div><h2 id="paper-collection-title">Explore the collection</h2><p>{refined?'Find the work that fits your next idea.':'A closer look at what independent builders are making.'}</p></div><Link prefetch={false} className="paper-publish-link" href={preview?demoPublishingPath:"/workspace"}>{preview?"Try publishing":"Share your work"} <ArrowUpRight size={17} aria-hidden="true"/></Link></div>
-   <BrowseToolbar filters={filters} query={q} onQuery={setQ} onChange={update} onReset={reset} count={totalItems} categories={categories} technologies={technologies} pending={pending} illustrative={preview}/>
+   <BrowseToolbar filters={filters} query={q} onQuery={setQ} onChange={update} onReset={reset} count={catalogFailure?undefined:totalItems} categories={categories} technologies={technologies} pending={pending} illustrative={preview}/>
    {error&&<p role="alert" className="error">{error}</p>}
    <p role="status" className="paper-save-notice">{saveNotice}</p>
    <div className="paper-project-grid" aria-label="Project demos" aria-busy={pending}>{items.map(product=><article className="paper-project" key={product.id}>
-    <div className="paper-project-media"><Link prefetch={false} href={'/products/'+product.slug} className="paper-project-preview" tabIndex={0} data-ui="project-preview" aria-label={'Explore '+product.title}><Preview product={product} hoverVideo/></Link>{preview
+    <div className="paper-project-media"><Link prefetch={false} href={'/products/'+encodeURIComponent(product.slug)+(returnQuery?'?'+returnQuery:'')} className="paper-project-preview" data-ui="project-preview" aria-label={'Explore '+product.title}><Preview product={product} hoverVideo/></Link>{preview
      ? <Link className="paper-project-save" href={demoProjectPath('project',product.slug)} aria-label={'Save '+product.title+' in the demo'} prefetch={false} tabIndex={0}><Bookmark size={19} aria-hidden="true"/></Link>
      : <button className="paper-project-save" type="button" disabled={saving.includes(product.id)||!savedReady} aria-label={(saved.includes(product.id)?'Unsave ':'Save ')+product.title} aria-busy={saving.includes(product.id)} aria-pressed={saved.includes(product.id)} onClick={()=>save(product.id,product.title)}><Bookmark size={19} fill={saved.includes(product.id)?'currentColor':'none'} aria-hidden="true"/></button>}</div>
-    <div className="paper-project-title"><h3><Link prefetch={false} href={'/products/'+product.slug}>{product.title}</Link></h3><span>{product.technology.split(',')[0]}</span></div><p>{product.summary}</p>
-    <div className="paper-project-byline"><Link prefetch={false} href={'/builders/'+product.builderSlug}><span className="paper-maker-avatar" aria-hidden="true">{product.builder.split(' ').map(value=>value[0]).slice(0,2).join('')}</span>{product.builder}</Link><Link prefetch={false} href={'/products/'+product.slug} aria-label={'Open '+product.title}><ArrowUpRight size={20} aria-hidden="true"/></Link></div>
+    <div className="paper-project-title"><h3>{product.title}</h3><span>{product.technology.split(',')[0]}</span></div><p>{product.summary}</p>
+    <div className="paper-project-byline"><Link prefetch={false} href={'/builders/'+product.builderSlug}><span className="paper-maker-avatar" aria-hidden="true">{product.builder.split(' ').map(value=>value[0]).slice(0,2).join('')}</span>{product.builder}</Link></div>
    </article>)}</div>
-   {!items.length&&<div className="paper-no-results"><Search size={30} aria-hidden="true"/><h3>No projects found.</h3><p>Try a broader search or remove a filter.</p><button type="button" className="button primary" onClick={reset}>Clear search and filters <X size={16} aria-hidden="true"/></button></div>}
+   {catalogFailure?<div className="paper-no-results">
+     <div role="alert"><h3>We couldn’t load the projects.</h3><p>{catalogFailure.message}</p><p>Support reference: {catalogFailure.reference}</p></div>
+     <button type="button" className="button primary" disabled={pending} onClick={()=>startTransition(()=>router.refresh())}>{pending?'Loading projects…':'Try loading again'} <RotateCcw size={16} aria-hidden="true"/></button>
+   </div>:!items.length&&<div className="paper-no-results"><Search size={30} aria-hidden="true"/><h3>No projects found.</h3><p>Try a broader search or remove a filter.</p><button type="button" className="button primary" onClick={reset}>Clear search and filters <X size={16} aria-hidden="true"/></button></div>}
    {!preview&&totalPages>1&&<nav className="pagination" aria-label="Results pages"><button className="button" disabled={pending||filters.page===0} onClick={()=>update({page:filters.page-1})}>Previous</button><span>Page {filters.page+1} of {totalPages}</span><button className="button" disabled={pending||filters.page+1>=totalPages} onClick={()=>update({page:filters.page+1})}>Next</button></nav>}
   </section>
  </main>;

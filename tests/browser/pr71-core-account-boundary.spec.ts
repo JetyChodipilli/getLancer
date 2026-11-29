@@ -16,7 +16,7 @@ const proofProduct={id:'owned-a',slug:'owned-a',title:'Private actor A showcase'
 const proofBase='/api/v1/developer/products/owned-a';
 let workspaceFixture:Promise<string>|undefined;
 
-async function mount(page:Page){
+async function mount(page:Page,query=''){
  const script=await (workspaceFixture??=build({stdin:{contents:`
   import {createRoot} from 'react-dom/client';import Workspace from './app/workspace/page';
   window.calls=[];window.pending=[];window.pendingJSON=[];window.downloads=[];window.createdURLs=[];window.revokedURLs=[];
@@ -47,8 +47,8 @@ async function mount(page:Page){
   plugin.onResolve({filter:/use-taxonomy$/},()=>({path:'taxonomy',namespace:'boundary-fixture'}));
   plugin.onLoad({filter:/.*/,namespace:'boundary-fixture'},args=>({contents:args.path==='link'?'export default function Link({href,children,prefetch,...props}){return <a href={href} {...props}>{children}</a>}':args.path==='frame'?'export function WorkspaceFrame({title,children,actions}){return <main><h1>{title}</h1>{actions}{children}</main>}':'export function useTaxonomy(){return {categories:["Business"],technologies:["React"],taxonomyError:""}}',loader:'jsx',resolveDir:process.cwd()}));
  }}]}).then(result=>result.outputFiles[0].text));
- await page.route('**/core-account-boundary-fixture',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Core account boundary</title></head><body><div id="root"></div></body></html>'}));
- await page.goto('/core-account-boundary-fixture');
+ await page.route(url=>url.pathname==='/core-account-boundary-fixture',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Core account boundary</title></head><body><div id="root"></div></body></html>'}));
+ await page.goto('/core-account-boundary-fixture'+query);
  const startupErrors:string[]=[];
  const captureStartupError=(error:Error)=>{startupErrors.push(error.message);};
  page.on('pageerror',captureStartupError);
@@ -83,9 +83,58 @@ async function loseResponse(page:Page,path:string,method:string){
 }
 async function settle(page:Page){await page.evaluate(()=>new Promise<void>(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));}
 async function loggedOut(page:Page){await expect(page.getByRole('link',{name:'Log in',exact:true})).toBeVisible();await expect(page.getByText(/Private actor A/)).toHaveCount(0);await expect(page.getByRole('tab',{name:'Account',exact:true})).toHaveCount(0);}
+
+test('a failed workspace section preserves the session and retries only that section',async({page})=>{
+ await mount(page,'?tab=analytics');
+ await respond(page,'/api/v1/me',user(A));
+ await Promise.all([
+  respond(page,'/api/v1/developer/products?lifecycleStatus=ACTIVE',{...first([proofProduct]),totalOwned:1},200,'GET',A),
+  respond(page,'/api/v1/developer/inquiries',first(),200,'GET',A),
+  respond(page,'/api/v1/developer/analytics',{error:{code:'UNAVAILABLE',message:'Analytics is temporarily unavailable.'}},503,'GET',A),
+ ]);
+ await expect(page.getByRole('heading',{name:'Welcome, Actor A.',exact:true})).toBeVisible();
+ await expect(page.getByRole('link',{name:'Log in',exact:true})).toHaveCount(0);
+ await expect(page.getByRole('tab',{name:'Analytics',exact:true})).toHaveAttribute('aria-selected','true');
+ await page.getByRole('button',{name:'Retry analytics',exact:true}).click();
+ await respond(page,'/api/v1/me',user(A));
+ await respond(page,'/api/v1/developer/analytics',{savedCount:17},200,'GET',A);
+ await expect(page.getByRole('tabpanel').getByText('17',{exact:true})).toBeVisible();
+ expect(await page.evaluate(()=>(window as unknown as Harness).calls.filter(call=>call.path.startsWith('/api/v1/developer/products')).length)).toBe(1);
+ await page.getByRole('tab',{name:'Showcases',exact:true}).click();
+ await expect(page.getByRole('heading',{name:proofProduct.title,exact:true})).toBeVisible();
+});
+
+test('a first-time approved builder can start a showcase and protect an unsaved draft',async({page})=>{
+ await mount(page);
+ await respond(page,'/api/v1/me',user(A));
+ await Promise.all([
+  respond(page,'/api/v1/developer/products?lifecycleStatus=ACTIVE',{...first(),totalOwned:0},200,'GET',A),
+  respond(page,'/api/v1/developer/inquiries',first(),200,'GET',A),
+  respond(page,'/api/v1/developer/analytics',{},200,'GET',A),
+ ]);
+ await expect(page.getByRole('tab',{name:'Showcases',exact:true})).toHaveAttribute('aria-selected','true');
+ const start=page.getByRole('button',{name:'Create your first draft',exact:true});
+ await start.click();
+ const dialog=page.getByRole('dialog',{name:'Create a showcase'});
+ const title=dialog.getByLabel('Title',{exact:true});
+ await title.fill('A working draft');
+ await dialog.getByRole('button',{name:'Publishing',exact:true}).click();
+ await expect(dialog.getByLabel('Business category',{exact:true})).toBeVisible();
+ await expect(dialog.getByRole('button',{name:'Save draft',exact:true})).toBeVisible();
+ await page.keyboard.press('Escape');
+ const confirmation=page.getByRole('alertdialog',{name:'Discard unsaved changes?'});
+ await confirmation.getByRole('button',{name:'Keep editing',exact:true}).click();
+ await dialog.getByRole('button',{name:'Details',exact:true}).click();
+ await expect(title).toHaveValue('A working draft');
+ await page.keyboard.press('Escape');
+ await confirmation.getByRole('button',{name:'Discard changes',exact:true}).click();
+ await expect(dialog).toHaveCount(0);
+ await expect(start).toBeFocused();
+});
 async function stageProofUpload(page:Page){
  const storageWrites:string[]=[];await page.route('**/proof-storage-upload',route=>{storageWrites.push(route.request().method());return route.fulfill({status:200,body:''});});
  await mount(page);await respond(page,'/api/v1/me',user(A));await records(page,A,'ACTIVE',first(),first([proofProduct]));await page.getByRole('button',{name:'Edit showcase',exact:true}).click();await respond(page,proofBase+'/proof',{items:[]},200,'GET',A);
+ await page.getByRole('dialog').getByRole('button',{name:'Proof',exact:true}).click();
  await page.getByLabel('Add proof image (PNG or JPEG, up to 5 MB)',{exact:true}).setInputFiles({name:'proof.png',mimeType:'image/png',buffer:Buffer.from('synthetic proof image bytes')});
  await respond(page,proofBase+'/media/upload-request',{url:'/proof-storage-upload',headers:{'Content-Type':'image/png'},uploadId:'staged-upload-a'},200,'POST',A);
  await expect.poll(()=>storageWrites).toEqual(['PUT']);await pending(page,'/api/v1/me');
@@ -129,9 +178,11 @@ test('a new uploaded showcase opens Drafts & review with submission available',a
  await dialog.getByLabel('Summary',{exact:true}).fill(product.summary);
  await dialog.getByLabel('Description',{exact:true}).fill(product.description);
  await dialog.getByLabel('Contribution',{exact:true}).fill(product.contribution);
- await dialog.getByRole('combobox',{name:'Choose category',exact:true}).click();
+ await dialog.getByRole('button',{name:'Publishing',exact:true}).click();
+ await dialog.getByRole('combobox',{name:'Business category',exact:true}).click();
  await page.getByRole('option',{name:'Business',exact:true}).click();
  await dialog.getByRole('checkbox',{name:'I have permission to showcase this work.'}).check();
+ await dialog.getByRole('button',{name:'Proof',exact:true}).click();
  await dialog.getByLabel('Upload preview media',{exact:true}).setInputFiles({name:'cover.png',mimeType:'image/png',buffer:Buffer.from('synthetic image bytes')});
  await dialog.getByRole('button',{name:'Save draft',exact:true}).click();
  await respond(page,'/api/v1/developer/products',{id:product.id},201,'POST',A);

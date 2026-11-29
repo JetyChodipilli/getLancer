@@ -1,5 +1,6 @@
 
 'use client';
+import {saveTemplateAuthReturn} from '@/lib/template-auth-return';
 
 import {
   type FocusEvent,
@@ -104,12 +105,16 @@ function validationMessage(field:string,value:string,mode:Mode){
 export function AuthForm({
   signup = false,
   preview = false,
+  reset = false,
+  returnTo,
 }: {
   signup?: boolean;
   preview?: boolean;
+  reset?: boolean;
+  returnTo?: string;
 }) {
   const [mode, setMode] = useState<Mode>(
-    signup ? 'signup' : 'login'
+    signup ? 'signup' : reset ? 'reset' : 'login'
   );
 
   const [email, setEmail] = useState('');
@@ -194,6 +199,7 @@ export function AuthForm({
 
     const frame = requestAnimationFrame(() => {
       if (code) {
+        saveTemplateAuthReturn();
         setError(
           code === 'email_unverified'
             ? 'Verify your primary GitHub email before continuing.'
@@ -425,7 +431,8 @@ export function AuthForm({
 
       if (mode === 'login' || isMfa) {
         setPassword('');
-        window.location.assign('/workspace');
+        saveTemplateAuthReturn();
+        window.location.assign(returnTo||'/workspace');
         return;
       }
 
@@ -532,6 +539,7 @@ export function AuthForm({
         );
       }
 
+      saveTemplateAuthReturn(returnTo);
       window.location.assign(url.href);
 
     } catch (e) {
@@ -631,22 +639,22 @@ export function AuthForm({
               and the email above.
             </p>
 
-            <button
+            {isSignup ? <div className="paper-auth-success-help">
+              <Link className="auth-submit" href="/login">Log in to resend verification <ArrowRight size={18} aria-hidden="true"/></Link>
+              <p>Once signed in, use Resend email in your workspace.</p>
+              <Link href="/">Explore projects</Link>
+            </div> : <button
               type="button"
               className="auth-submit"
-              onClick={() =>
-                switchMode(
-                  signup ? 'signup' : 'login'
-                )
-              }
+              onClick={() => switchMode('login')}
             >
-              Back to {signup ? 'signup' : 'login'}
+              Back to login
 
               <ArrowRight
                 size={18}
                 aria-hidden="true"
               />
-            </button>
+            </button>}
           </div>
         ) : (
           <>

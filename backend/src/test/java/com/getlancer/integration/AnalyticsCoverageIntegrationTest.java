@@ -202,13 +202,22 @@ class AnalyticsCoverageIntegrationTest {
 
   @Test void consentedSearchSamplesIgnoreMalformedCountsAndKeepNoSearchText() throws Exception {
     Instant at=Instant.now().minus(1,ChronoUnit.DAYS);
-    for(String context:new String[]{"{\"resultCount\":0}","{\"resultCount\":3}","{\"resultCount\":8}","{\"resultCount\":\"3\"}","{\"resultCount\":-1}","{\"resultCount\":3.5}","{\"resultCount\":100001,\"query\":\"Private search text\"}"}) observation("search_performed","web",null,context,at);
-    observation("search_performed","server",null,"{\"resultCount\":100}",at);
-    observation("search_performed","web",null,"{\"resultCount\":100}",at.minus(90,ChronoUnit.DAYS));
+    for(String count:new String[]{"0","3","8","\"3\"","-1","3.5","100001"}) {
+      observation("search_performed","web",null,
+          "{\"searchCriteriaVersion\":2,\"resultCount\":"+count+",\"query\":\"Private search text\"}",at);
+    }
+    observation("search_performed","web",null,"{\"resultCount\":0}",at);
+    observation("search_performed","web",null,"{\"searchCriteriaVersion\":\"2\",\"resultCount\":0}",at);
+    observation("search_performed","web",null,"{\"searchCriteriaVersion\":1,\"resultCount\":0}",at);
+    observation("search_performed","server",null,"{\"searchCriteriaVersion\":2,\"resultCount\":100}",at);
+    observation("search_performed","web",null,"{\"searchCriteriaVersion\":2,\"resultCount\":100}",at.minus(90,ChronoUnit.DAYS));
+    observation("search_performed","web",null,"{\"resultCount\":0}",at.minus(90,ChronoUnit.DAYS));
     observation("unavailable_builder_fallback","web",null,"{\"resultCount\":0}",at);
     observation("unavailable_builder_fallback","web",null,"{\"resultCount\":2}",at);
     observation("unavailable_builder_fallback","server",null,"{\"resultCount\":9}",at);
     JsonNode m=metrics();assertFalse(m.toString().contains("Private search text"));
+    assertEquals(2,m.at("/search/criteriaVersion").asInt());
+    assertEquals(3,m.at("/search/legacyEvents").asInt());
     assertEquals(7,m.at("/search/receivedEvents").asInt());assertEquals(3,m.at("/search/sampleSearches").asInt());assertEquals(2,m.at("/search/searchesWithThreeResults").asInt());assertEquals(1,m.at("/search/noResultSearches").asInt());
     assertEquals(66.67,m.at("/search/threeResultPercent").asDouble(),0.01);assertEquals(33.33,m.at("/search/noResultPercent").asDouble(),0.01);
     assertEquals(50,m.at("/search/fallbackCoveragePercent").asDouble());

@@ -4,6 +4,7 @@ import {componentCatalog} from '@/lib/component-server';
 import {componentCategories,componentLanguages,componentFrameworks,componentLicenses,componentModes,componentFilterParams,parseComponentFilters} from '@/lib/components';
 import {ComponentCard} from './component-library';
 import ArtifactObservation from './artifact-observation';
+import '../kit-browse.css';
 export const metadata={title:'Free components',description:'Try working frontend components, inspect their source and build something useful. Every component is free.'};
 export default async function Components({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}){
  const raw=await searchParams,params=new URLSearchParams();
@@ -24,11 +25,11 @@ export default async function Components({searchParams}:{searchParams:Promise<Re
  const filterCount=choices.filter(([key])=>Boolean(filters[key])).length;
  const active=Boolean(filters.q||filterCount);
  const emptyCatalogue=!preview&&!active&&!filters.builder&&filters.page===0;
- return <main id="main" className="kit-page">{catalogue&&!preview&&<ArtifactObservation event="component_discovery"/>}<header className="kit-catalog-head"><div><span className="eyebrow">Small pieces. Real possibilities.</span><h1>Build your next<br/><span>good idea.</span></h1><p>Useful components you can try, understand and make your own.<br className="kit-desktop-break"/> Free source. Clear licences. Credit to the builder.</p></div><div className="kit-hero-side"><div className="kit-orbit-mark" aria-hidden="true"><Braces size={46}/><i/><b/></div><Link prefetch={false} className="button" href="/workspace/components">Share your work <ArrowUpRight size={16}/></Link><small>3 free publishing slots per builder</small></div></header>
+ return <main id="main" className="kit-page kit-browse-page">{catalogue&&!preview&&<ArtifactObservation event="component_discovery"/>}<header className="kit-catalog-head"><div><h1>Build your next <span>good idea.</span></h1><p>Try working components and use their source in your own projects. Every component is free.</p></div></header>
  <div className="kit-catalog-bar"><nav className="kit-lane-tabs" aria-label="Component type"><Link prefetch={false} href={href({kind:'FRONTEND',page:0})} aria-current={!backend?'page':undefined}>Frontend <Layers size={16}/></Link><Link prefetch={false} href={href({kind:'BACKEND',page:0})} aria-current={backend?'page':undefined}>Backend <Braces size={16}/></Link></nav><span>{backend?'Certified labs & free source':data?data.totalItems+' components':'Catalogue unavailable'} · Always free to use</span></div>
  <form className="kit-filters kit-component-filters" action="/components" method="get" aria-label="Filter components">
   <input type="hidden" name="kind" value={filters.kind}/>{filters.builder&&<input type="hidden" name="builder" value={filters.builder}/>}
-  <div className="kit-search"><Search size={19} aria-hidden="true"/><label className="sr-only" htmlFor="component-search">Search components</label><input id="component-search" name="q" placeholder="Find your next building block…" defaultValue={filters.q} maxLength={200}/></div>
+  <div className="kit-search"><Search size={19} aria-hidden="true"/><label className="sr-only" htmlFor="component-search">Search components</label><input id="component-search" name="q" placeholder="Search components" defaultValue={filters.q} maxLength={200}/></div>
   <button className="button primary" type="submit">Search</button>{active&&<a href={resetHref} className="button">Reset</a>}
   <details className="kit-filter-options" open={filterCount>0}>
    <summary>Filter options{filterCount>0 && ` (${filterCount} active)`}</summary>

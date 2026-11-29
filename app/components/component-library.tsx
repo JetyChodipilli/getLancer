@@ -5,17 +5,18 @@ import {observeArtifact} from '@/lib/analytics';
 import ComponentSaveButton from './component-save-button';
 import ComponentVersionHistory from './component-version-history';
 import Link from 'next/link';
-import {ArrowUpRight,Code2,Copy,Download,Monitor,Smartphone,Tablet,RotateCcw,Check} from 'lucide-react';
+import {Code2,Copy,Download,Monitor,Smartphone,Tablet,RotateCcw,Check} from 'lucide-react';
 import {Tabs,TabsContent,TabsList,TabsTrigger} from '@/components/ui/tabs';
 import {componentLabel,componentSeeds,componentZip,componentReportBody,type ComponentEntry} from '@/lib/components';
 import {componentPreviewDocument} from '@/lib/component-preview';
+import '../kit-browse.css';
 
 export function ComponentArtwork({item}:{item:ComponentEntry}){
  if(item.previewVideoUrl)return <video className="kit-cover-image" src={item.previewVideoUrl+'#t=0.1'} aria-label={item.title+' preview'} muted playsInline preload="metadata"/>;
  if(item.coverUrl)return <img className="kit-cover-image" src={item.coverUrl} alt={item.title+' component screenshot'} loading="lazy"/>;
  return <div className={'kit-art kit-art-'+item.category.toLowerCase()} aria-hidden="true"><div className="kit-mini-window"><div className="kit-mini-bar"><i/><i/><i/><span>studio / {componentLabel(item.category)}</span></div><div className="kit-mini-body">{item.category==='SIDEBAR'&&<div className="kit-mini-rail"><b/><b/><b/><b/></div>}<div className="kit-mini-main"><span className="kit-mini-kicker"/><strong>{item.category==='AUTH'?'Welcome back.':item.category==='FORM'?'Your next idea.':item.category==='DASHBOARD'?'Project pulse.':item.category==='CARD'?'Thoughtfully built.':'Make room for good work.'}</strong>{['AUTH','FORM'].includes(item.category)?<><div className="kit-mini-input"/><div className="kit-mini-input short"/><div className="kit-mini-button"/></>:item.category==='DASHBOARD'?<><div className="kit-mini-stats"><i/><i/></div><div className="kit-mini-line"/><div className="kit-mini-line"/><div className="kit-mini-line"/></>:<><div className="kit-mini-sculpture"><i/><b/></div><div className="kit-mini-line"/></>}</div></div></div></div>;
 }
-export function ComponentCard({item}:{item:ComponentEntry}){return <article className="kit-card"><Link prefetch={false} href={'/components/'+item.slug} className="kit-card-preview" aria-label={'Try '+item.title}><ComponentArtwork item={item}/><span className="kit-preview-link">Try component <ArrowUpRight size={15}/></span></Link><div className="kit-card-copy"><div className="kit-card-meta"><span>{componentLabel(item.category)}</span><span className="kit-free">Free · MIT</span></div><h2><Link prefetch={false} href={'/components/'+item.slug}>{item.title}</Link></h2><p>{item.summary}</p><div className="kit-card-foot"><span>{item.creator}</span><span>HTML / CSS / JS</span></div></div></article>;}
+export function ComponentCard({item}:{item:ComponentEntry}){return <article className="kit-card kit-link-card"><div className="kit-card-preview"><ComponentArtwork item={item}/></div><div className="kit-card-copy"><div className="kit-card-meta"><span>{componentLabel(item.category)}</span><span className="kit-free">Free · MIT</span></div><h2><Link prefetch={false} href={'/components/'+item.slug} className="kit-card-primary">{item.title}</Link></h2><p>{item.summary}</p><div className="kit-card-foot"><span>{item.creator}</span><span>HTML / CSS / JS</span></div></div></article>;}
 export default function ComponentDetailView({item,preview}:{item:ComponentEntry;preview:boolean}){
  const [size,setSize]=useState('desktop'),[generation,setGeneration]=useState(0),[file,setFile]=useState('index.html'),[copied,setCopied]=useState(false),[error,setError]=useState('');
  const files=item.files,html=files?.['index.html'];
