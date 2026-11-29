@@ -2,6 +2,49 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createTemplatePreview,previewTemplateCatalog,previewTemplateDetail} from '../lib/template-preview.ts';
 import {eligibleTemplateDownload,templateMinor,templateFilterParams} from '../lib/templates.ts';
+import {templateAuthReturn,saveTemplateAuthReturn,takeTemplateAuthReturn} from '../lib/template-auth-return.ts';
+
+test('template sign-in return accepts only canonical local template detail paths',()=>{
+ assert.equal(templateAuthReturn('/templates/reviewed-source-2'),'/templates/reviewed-source-2');
+ for(const path of [undefined,null,['/templates/source'],{},'/','/workspace','//evil.example/templates/source',
+  'https://evil.example/templates/source','/templates/source?next=https://evil.example','/templates/source#token=private',
+  '/templates/../workspace','/templates/%2e%2e','/templates/Source','/templates/','/templates/'+ 'a'.repeat(141)]){
+  assert.equal(templateAuthReturn(path),undefined,String(path));
+ }
+});
+
+test('template OAuth return is consumed once and rejects expired, future and malformed storage',context=>{
+ const original=Object.getOwnPropertyDescriptor(globalThis,'sessionStorage'),store=new Map();
+ const key='getlancer.template-auth-return',now=1_800_000_000_000;
+ context.mock.method(Date,'now',()=>now);
+ Object.defineProperty(globalThis,'sessionStorage',{configurable:true,value:{
+  getItem:item=>store.get(item)??null,
+  setItem:(item,value)=>store.set(item,value),
+  removeItem:item=>store.delete(item),
+ }});
+ try{
+  saveTemplateAuthReturn('/templates/reviewed-source');
+  assert.equal(takeTemplateAuthReturn(),'/templates/reviewed-source');
+  assert.equal(takeTemplateAuthReturn(),undefined);
+  for(const value of [
+   JSON.stringify({path:'/templates/source',created:now-15*60*1000}),
+   JSON.stringify({path:'/templates/source',created:now+1}),
+   JSON.stringify({path:'https://evil.example/templates/source',created:now}),
+   JSON.stringify({path:'/templates/source',created:'today'}),
+   'invalid JSON',
+  ]){
+   store.set(key,value);
+   assert.equal(takeTemplateAuthReturn(),undefined);
+   assert.equal(store.has(key),false);
+  }
+  saveTemplateAuthReturn('/templates/source');
+  saveTemplateAuthReturn();
+  assert.equal(takeTemplateAuthReturn(),undefined);
+ }finally{
+  if(original)Object.defineProperty(globalThis,'sessionStorage',original);
+  else delete globalThis.sessionStorage;
+ }
+});
 
 test('INR prices preserve paise exactly and reject overprecision, unsafe values and missing rupee minimum',()=>{
  assert.equal(templateMinor('4900.25'),490025);assert.equal(templateMinor('1.01'),101);assert.equal(templateMinor('10000000.00'),1000000000);
