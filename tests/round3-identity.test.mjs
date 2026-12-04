@@ -41,12 +41,13 @@ function deferred(){let resolve,reject;const promise=new Promise((yes,no)=>{reso
 const workspaceScope=productionScope(workspace,'Workspace');
 const workspaceNames=['clearPrivate','request','closeHistory','inquiryFailure','openHistory','filterInquiries','load'];
 const workspaceModule={tree:workspaceScope.tree,statements:workspaceScope.tree.statements};
-const workspaceDeclarations=[routine(workspaceModule,'uncertain'),routine(workspaceModule,'sessionDenied'),callback(workspaceScope,'clearPrivate'),callback(workspaceScope,'request'),...workspaceNames.slice(2).map(name=>routine(workspaceScope,name))];
+const workspaceHelpers=['uncertain','sessionDenied','identityDenied','approvedBuilder','requestedTab','moderationList'];
+const workspaceDeclarations=[...workspaceHelpers.map(name=>routine(workspaceModule,name)),callback(workspaceScope,'clearPrivate'),callback(workspaceScope,'request'),...workspaceNames.slice(2).map(name=>routine(workspaceScope,name))];
 const user=id=>({id,roles:['DEVELOPER'],email:id+'@example.test',emailVerified:true,profile:{approval_status:'APPROVED'}});
 function fixture({api=()=>assert.fail('Unexpected private transport'),...extra}={}){
  const me=user('builder'),calls=[];
  const state={setMe:me,setActorEpoch:0,setInquiries:[{id:'private',description:'Private brief'}],setItems:[{id:'private-product'}],setHistory:null,setInquiryPage:{page:0,hasMore:true},setGeneration:0,setInquiryVersion:0,setInquiryFilter:'',setStatus:'ACTIVE',setError:'',setMessage:'',setBusy:false,setWriteFence:false};
- const context={ApiError,loadGeneration:{current:0},currentUser:{current:me},inquiryGeneration:{current:0},historyGeneration:{current:0},mounted:{current:true},mutation:{current:null},writeGeneration:{current:0},pendingWrites:{current:new Set()},authority:{current:{actor:me.id,epoch:0,fenced:false}},URLSearchParams,FormData:class{forEach(fn){fn('DISCUSSION','status');}},window:{location:{search:''}},useCallback:fn=>fn,useMemo:fn=>fn(),api,accountApi:(actor,path,init)=>{calls.push({actor,path,method:init?.method||'GET'});return api(path,init);},...extra,...setters(workspace,state)};
+ const context={ApiError,loadGeneration:{current:0},currentUser:{current:me},inquiryGeneration:{current:0},historyGeneration:{current:0},mounted:{current:true},mutation:{current:null},writeGeneration:{current:0},pendingWrites:{current:new Set()},editorOpener:{current:null},authority:{current:{actor:me.id,epoch:0,fenced:false}},URLSearchParams,FormData:class{forEach(fn){fn('DISCUSSION','status');}},window:{location:{search:''}},useCallback:fn=>fn,useMemo:fn=>fn(),api,accountApi:(actor,path,init)=>{calls.push({actor,path,method:init?.method||'GET'});return api(path,init);},...extra,...setters(workspace,state)};
  // A render captures me/epoch while refs and state setters remain shared, just
  // as the memoized facade retained by an old child does in the real component.
  const render=()=>evaluate(workspaceDeclarations,{...context,me:state.setMe,actorEpoch:state.setActorEpoch,status:state.setStatus,inquiryFilter:state.setInquiryFilter},workspaceNames);

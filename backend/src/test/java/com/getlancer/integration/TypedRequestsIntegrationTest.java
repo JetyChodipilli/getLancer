@@ -2,6 +2,7 @@ package com.getlancer.integration;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.withSettings;
@@ -46,7 +47,8 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
     "spring.datasource.password=${TEST_DB_PASSWORD:}",
     "spring.datasource.hikari.schema=getlancer_test", "spring.flyway.default-schema=getlancer_test",
     "spring.flyway.schemas=getlancer_test", "app.origin=http://localhost:3000",
-    "app.secure-cookie=false", "app.storage.access-key=", "app.storage.secret-key="
+    "app.secure-cookie=false", "app.storage.access-key=", "app.storage.secret-key=",
+    "app.analytics-enabled=true"
 })
 @AutoConfigureMockMvc
 class TypedRequestsIntegrationTest {
@@ -137,7 +139,8 @@ class TypedRequestsIntegrationTest {
         new Invalid("POST", "/api/v1/auth/github/start", Map.of("rememberMe", true)),
         new Invalid("POST", "/api/v1/auth/google/start", Map.of("intent", List.of("login"))),
         new Invalid("POST", "/api/v1/analytics/events", Map.of("eventName", "unsupported_event")),
-        new Invalid("POST", "/api/v1/analytics/events", Map.of("eventName", "home_view", "properties", Map.of("queryLength", 100001))));
+        new Invalid("POST", "/api/v1/analytics/events", Map.of("eventName", "home_view", "properties", Map.of("queryLength", 100001))),
+        new Invalid("POST", "/api/v1/analytics/events", Map.of("eventName", "search_performed", "properties", Map.of("searchCriteriaVersion", 3))));
     for (var invalid : cases) {
       mvc.perform(body(request(HttpMethod.valueOf(invalid.method()), invalid.path()), "typed-builder", invalid.body()))
           .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
@@ -219,5 +222,18 @@ class TypedRequestsIntegrationTest {
         "eventName", "home_view", "source", "web", "eventId", UUID.randomUUID(),
         "sessionId", UUID.randomUUID(), "occurredAt", Instant.now().toString(),
         "properties", Map.of("sourcePage", "explore", "acquisitionSource", "direct", "queryLength", 4))));
+    UUID currentSearch = UUID.randomUUID();
+    ok(body(post("/api/v1/analytics/events"), "typed-builder", Map.of(
+        "eventName", "search_performed", "source", "web", "consent", true, "eventId", currentSearch,
+        "properties", Map.of("sourcePage", "explore", "queryLength", 4, "resultCount", 0, "searchCriteriaVersion", 2))));
+    assertEquals("2", db.queryForObject(
+        "SELECT context->>'searchCriteriaVersion' FROM analytics_events WHERE client_event_id=?", String.class, currentSearch));
+
+    UUID legacySearch = UUID.randomUUID();
+    ok(body(post("/api/v1/analytics/events"), "typed-builder", Map.of(
+        "eventName", "search_performed", "source", "web", "consent", true, "eventId", legacySearch,
+        "properties", Map.of("sourcePage", "explore", "queryLength", 4, "resultCount", 0))));
+    assertNull(db.queryForObject(
+        "SELECT context->>'searchCriteriaVersion' FROM analytics_events WHERE client_event_id=?", String.class, legacySearch));
   }
 }

@@ -36,14 +36,26 @@ async function allowRoutePrefetch(page: Page) {
 
 test('@cross-browser public exhibition exposes real projects and all four discovery paths', async ({page}, info) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', {level: 1, name: 'Find software worth trying.'})).toBeVisible();
+  await expect(page.getByRole('heading', {level: 1, name: 'See the work. Hire the builder.'})).toBeVisible();
+  const heroPhoto = page.locator('.paper-home-hero img');
+  await expect(heroPhoto).toHaveAttribute('alt', '');
+  await expect.poll(() => heroPhoto.evaluate((image: HTMLImageElement) => image.naturalWidth))
+    .toBeGreaterThan(0);
+  const searchForm = page.locator('#paper-search');
+  await expect(searchForm).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(searchForm.getByRole('textbox', {name: 'Search projects', exact: true}))
+    .toHaveAttribute('placeholder', 'Try inventory software');
+  const searchButton = searchForm.getByRole('button', {name: 'Search', exact: true});
+  await expect(searchButton).toBeInViewport({ratio: 1});
+  await expect(searchButton).toHaveCSS('font-size', '14px');
+  expect((await searchButton.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   const paths = page.getByRole('navigation', {name: 'Explore getLancer', exact: true});
   for (const [name, href] of [['Projects', '#project-collection'], ['Components', '/components'], ['College projects', '/college-projects'], ['Learning', '/labs']]) {
     await expect(paths.getByRole('link', {name, exact: true})).toHaveAttribute('href', href);
   }
   const featured = page.getByRole('region', {name: 'Featured project demos', exact: true});
   await expect(featured).toBeVisible();
-  const project = featured.getByRole('link', {name: 'Open project', exact: true}).first();
+  const project = featured.getByRole('link', {name: 'Explore Stockroom', exact: true});
   await expect(project).toHaveAttribute('href', /^\/products\/[a-z0-9-]+$/);
   await expect(page.getByText(/illustrative|sample data/i).first()).toBeVisible();
   await expect(page.getByRole('heading', {name: 'Small pieces. Better products.', exact: true})).toBeVisible();
@@ -77,7 +89,7 @@ test('@cross-browser discovery waits for navigation intent before requesting ano
     if (url.searchParams.has('_rsc')) routeRequests.push(url.pathname);
   });
   await page.goto('/');
-  await expect(page.getByRole('heading', {level: 1, name: 'Find software worth trying.'})).toBeVisible();
+  await expect(page.getByRole('heading', {level: 1, name: 'See the work. Hire the builder.'})).toBeVisible();
   await expect(page.locator('.scroll-discovery')).toBeAttached();
   await allowRoutePrefetch(page);
   expect(routeRequests, 'Discovery must not start speculative route requests before a navigation choice').toEqual([]);
@@ -110,8 +122,9 @@ test('project search, filter removal and browser back retain confirmed URL state
   await search.fill('Stockroom');
   await page.locator('.paper-home-search').getByRole('button', {name: 'Search', exact: true}).click();
   await expect(page).toHaveURL(/q=Stockroom/);
+  await expect(page.locator('.paper-home-hero img')).toHaveCount(0);
   await expect(page.locator('.paper-project-grid .paper-project')).toHaveCount(1);
-  await expect(page.locator('.paper-project-grid').getByRole('link', {name: 'Stockroom', exact: true})).toBeVisible();
+  await expect(page.locator('.paper-project-grid').getByRole('link', {name: 'Explore Stockroom', exact: true})).toBeVisible();
   await page.getByRole('button', {name: /^Filters/}).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Business category', {exact: true}).selectOption('Inventory');
@@ -178,6 +191,23 @@ test('@cross-browser narrow navigation is keyboard recoverable and pages fit at 
     }
   }
   await capture(page, info, 'narrow-signup');
+});
+
+test('@cross-browser lab service errors fit at 320px with a request reference', async ({page}) => {
+  await page.setViewportSize({width: 320, height: 812});
+  const reference = '8f1d9e98-4de9-4260-876b-1fa06ee13f8a';
+  await page.route(/\/api\/v1\/(?:lab-manifests|me)$/, route => route.fulfill({
+    status: 503,
+    json: {error: {
+      code: 'BACKEND_NOT_CONFIGURED',
+      message: 'Account and inquiry services are not available in this design preview.',
+      requestId: reference,
+    }},
+  }));
+  await page.goto('/labs');
+  await expect(page.getByRole('heading', {name: 'No certified labs yet', exact: true})).toBeVisible();
+  await expect(page.locator('.lab-allowance')).toContainText(reference);
+  await fits(page);
 });
 
 test('@cross-browser reduced motion keeps discovery and auth content visible without infinite motion', async ({page}) => {

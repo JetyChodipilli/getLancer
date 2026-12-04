@@ -1,5 +1,6 @@
 
 'use client';
+import {saveTemplateAuthReturn} from '@/lib/template-auth-return';
 
 import {
   type FocusEvent,
@@ -35,7 +36,8 @@ import { api, ApiError } from '@/lib/api';
 
 type Mode = 'login' | 'signup' | 'reset' | 'mfa';
 
-const googleErrors: Record<string, string> = {
+const providerErrorMessages = new Map(Object.entries({
+  email_unverified: 'Verify your primary GitHub email before continuing.',
   cancelled:
     'Google sign-in was cancelled. You can try again or use your email.',
   expired:
@@ -54,7 +56,7 @@ const googleErrors: Record<string, string> = {
     'Administrator sign-in requires your password and authenticator code.',
   account_unavailable:
     'This account cannot sign in. Use your existing account or contact support.',
-};
+}));
 
 const fieldIds: Record<string, string> = {
   name: 'auth-name',
@@ -104,12 +106,16 @@ function validationMessage(field:string,value:string,mode:Mode){
 export function AuthForm({
   signup = false,
   preview = false,
+  reset = false,
+  returnTo,
 }: {
   signup?: boolean;
   preview?: boolean;
+  reset?: boolean;
+  returnTo?: string;
 }) {
   const [mode, setMode] = useState<Mode>(
-    signup ? 'signup' : 'login'
+    signup ? 'signup' : reset ? 'reset' : 'login'
   );
 
   const [email, setEmail] = useState('');
@@ -191,23 +197,13 @@ export function AuthForm({
     );
 
     const code = query.get('auth_error');
+    if (!code) return;
 
+    const provider = query.get('provider') === 'github' ? 'GitHub' : 'Google';
+    const message = providerErrorMessages.get(code) ??
+      'Sign-in could not be completed. Please try again.';
     const frame = requestAnimationFrame(() => {
-      if (code) {
-        setError(
-          code === 'email_unverified'
-            ? 'Verify your primary GitHub email before continuing.'
-            : (
-                googleErrors[code] ||
-                'Sign-in could not be completed. Please try again.'
-              ).replaceAll(
-                'Google',
-                query.get('provider') === 'github'
-                  ? 'GitHub'
-                  : 'Google'
-              )
-        );
-      }
+      setError(message.replaceAll('Google', provider));
     });
 
     return () => cancelAnimationFrame(frame);
@@ -425,7 +421,8 @@ export function AuthForm({
 
       if (mode === 'login' || isMfa) {
         setPassword('');
-        window.location.assign('/workspace');
+        saveTemplateAuthReturn();
+        window.location.assign(returnTo||'/workspace');
         return;
       }
 
@@ -532,6 +529,7 @@ export function AuthForm({
         );
       }
 
+      saveTemplateAuthReturn(returnTo);
       window.location.assign(url.href);
 
     } catch (e) {
@@ -631,22 +629,22 @@ export function AuthForm({
               and the email above.
             </p>
 
-            <button
+            {isSignup ? <div className="paper-auth-success-help">
+              <Link className="auth-submit" href="/login">Log in to resend verification <ArrowRight size={18} aria-hidden="true"/></Link>
+              <p>Once signed in, use Resend email in your workspace.</p>
+              <Link href="/">Explore projects</Link>
+            </div> : <button
               type="button"
               className="auth-submit"
-              onClick={() =>
-                switchMode(
-                  signup ? 'signup' : 'login'
-                )
-              }
+              onClick={() => switchMode('login')}
             >
-              Back to {signup ? 'signup' : 'login'}
+              Back to login
 
               <ArrowRight
                 size={18}
                 aria-hidden="true"
               />
-            </button>
+            </button>}
           </div>
         ) : (
           <>

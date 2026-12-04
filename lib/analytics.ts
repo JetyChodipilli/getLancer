@@ -19,6 +19,7 @@ export function track(eventName:string,entityId?:string,properties:Record<string
   const sourcePage=location.pathname==='/'?'explore':location.pathname.startsWith('/products/')?'product':location.pathname.startsWith('/builders/')?'builder':location.pathname==='/inquiry'?'inquiry':'other';
   const clean:Record<string,unknown>={sourcePage,acquisitionSource:attribution()};
   for(const key of ['resultCount','rankPosition','queryLength']){const value=properties[key];if(typeof value==='number'&&Number.isInteger(value)&&value>=0&&value<=100000)clean[key]=value;}
+  if(eventName==='search_performed'&&properties.searchCriteriaVersion===2)clean.searchCriteriaVersion=2;
   if(['youtube','loom','vimeo','external'].includes(String(properties.provider)))clean.provider=properties.provider;
   void fetch('/api/v1/analytics/events',{method:'POST',credentials:'same-origin',keepalive:true,headers:{'Content-Type':'application/json','X-Requested-With':'getlancer'},body:JSON.stringify({eventName,entityId,artifactSlug,consent:true,eventId:crypto.randomUUID(),sessionId,occurredAt:new Date().toISOString(),source:'web',properties:clean})}).catch(()=>{});
  }catch{/* Optional analytics never block a core flow. */}

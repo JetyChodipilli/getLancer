@@ -40,7 +40,7 @@ test('sample saves survive navigation and remove idempotently',async({page})=>{
   await page.goto('/components/feedback-form');await page.getByRole('button',{name:'Save component',exact:true}).click();
   await page.getByRole('link',{name:'View saved components',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Feedback form',exact:true})).toBeVisible();
-  await page.getByRole('button',{name:'Remove',exact:true}).click();await expect(page.getByRole('heading',{name:'Your next building block is here.',exact:true})).toBeVisible();await reflow(page);
+  await page.getByRole('button',{name:'Remove Feedback form',exact:true}).click();await expect(page.getByRole('heading',{name:'Your next building block is here.',exact:true})).toBeVisible();await reflow(page);
 });
 test('unfinished contribution and upload fields do not block returning to their step',async({page})=>{
   await page.goto('/preview/components');

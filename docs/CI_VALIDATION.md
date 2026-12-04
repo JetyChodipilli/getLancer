@@ -37,3 +37,7 @@ The next run exposed WebKit page errors when discovery navigated away with categ
 The account-switch, owner-handoff and core account regression suites run first in the desktop project, with their own retained diagnostics. The complete responsive suite still runs those tests in all configured profiles. This catches account and retry failures before the longer acceptance stages without excluding them from final acceptance.
 
 Root npm installs default to `ignore-scripts=true`, with npm 11.19.1 pinned. Native optional packages support installation and builds without dependency lifecycle scripts. The existing source-hash-checked lint adaptation runs explicitly through ESLint configuration. Development prerequisite commands are explicit, so the policy does not skip their Node guard or material builds. New lifecycle requirements need review before changing this policy.
+
+## Project discovery smoke check
+
+Run `node scripts/probe-project-discovery.mjs https://your-getlancer-origin.example inventory` from an approved monitor to check that the server renders the project collection. An empty result is healthy. An unavailable collection, missing UI, connection failure, or HTTP error fails the check, even if a response began streaming as HTTP 200. Use a stable synthetic search term and use the support reference displayed on the page to correlate catalogue failures with server logs.

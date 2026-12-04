@@ -11,7 +11,7 @@ async function fixture(availability='AVAILABLE_NOW'){
   plugins:[{name:'team-contribution-harness',setup(builder){
    builder.onResolve({filter:/^next\/link$/},()=>({path:'next-link',namespace:'harness'}));
    builder.onLoad({filter:/.*/,namespace:'harness'},()=>({contents:`export default function Link({children,...props}){return <a {...props}>{children}</a>}`,loader:'jsx',resolveDir:process.cwd()}));
-   builder.onLoad({filter:/\/lib\/team-demo\.ts$/},args=>{
+   builder.onLoad({filter:/[\\/]lib[\\/]team-demo\.ts$/},args=>{
     const source=readFileSync(args.path,'utf8').replace('export function createTeamDemo()','function createBaseTeamDemo()')
      .replace("availability:'AVAILABLE_NOW',projectRange:'$5k–$25k'",`availability:${JSON.stringify(availability)},projectRange:'$5k–$25k'`)
      .replace("contributions=[{teamId:'team-studio',productId:'product-owner',consentedBy:'owner'}];",`

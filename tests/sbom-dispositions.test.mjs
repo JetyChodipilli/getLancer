@@ -39,13 +39,13 @@ test('applicability retains exact advisory and hashed evidence while other match
 test('changed advisories and expired assessments fail closed',t=>{
  const {root}=fixture(t);
  assert.throws(()=>assessBackendFindings([{...finding,modified:'2026-10-07T00:00:00Z'}],root,now),/advisory changed/);
- assert.throws(()=>assessBackendFindings([finding],root,new Date('2026-12-02T00:00:00Z')),/expired/);
+ assert.throws(()=>assessBackendFindings([finding],root,new Date('2026-12-10T00:00:00Z')),/expired/);
 });
 test('reassessed application still needs current runtime proof during its one-week review window',t=>{
- const reviewedNow=new Date('2026-11-25T12:00:00Z'),{root}=fixture(t,reviewedNow);
+ const reviewedNow=new Date('2026-12-03T12:00:00Z'),{root}=fixture(t,reviewedNow);
  const disposition=assessBackendFindings([finding],root,reviewedNow)[0].disposition;
- assert.equal(disposition.reviewedAt,'2026-11-25');
- assert.equal(disposition.expiresAt,'2026-12-02T00:00:00.000Z');
+ assert.equal(disposition.reviewedAt,'2026-12-03');
+ assert.equal(disposition.expiresAt,'2026-12-10T00:00:00.000Z');
  assert.equal(Date.parse(disposition.expiresAt)-Date.parse(disposition.reviewedAt),7*24*60*60*1000);
  assert.throws(()=>assessBackendFindings([finding],root,new Date(reviewedNow.getTime()+3600001)),/last hour/);
 });
@@ -123,5 +123,29 @@ test('only the exact finite lab replay with current passing owner/JSON proof can
  saveLab(labProof);utimesSync(report,new Date(sseNow.getTime()-3600001),new Date(sseNow.getTime()-3600001));assert.throws(()=>assessBackendFindings([sse],root,sseNow),/current finite replay/);saveLab(labProof);
  for(const changed of [source.replace('ResponseEntity<String> events','ResponseEntity<Object> events'),source.replace('body(service.events(id,cursor,request))','body(otherService.events(id,cursor,request))'),source+'\ntext/event-stream',source+'\nnew SseEmitter()']){
   writeFileSync(path,changed);saveReport(proof);assert.throws(()=>assessBackendFindings([sse],root,sseNow),/SSE fragment rendering configuration/);
+ }
+});
+
+const escapedErrors={
+ id:'GHSA-549f-4rpc-3rw9',
+ purl:'pkg:maven/org.springframework/spring-web@6.2.19?type=jar',
+ modified:'2026-12-03T21:45:04.291264Z'
+};
+test('escaped error applicability needs the exact Spring Web coordinate, current JSON test and safe binding source',t=>{
+ const clock=new Date('2026-12-04T12:00:00Z');
+ const {root,passed,saveReport}=fixture(t,clock);
+ const proof=passed.replace('mvcHandlersDoNotExposeXsltViewRendering','rejectedBindingFieldsReturnFixedJsonWithoutRejectedValues');
+ const other={...escapedErrors,purl:finding.purl};
+ assert.deepEqual(assessBackendFindings([other],root,clock),[other]);
+ assert.throws(()=>assessBackendFindings([escapedErrors],root,clock),/security regression/);
+ saveReport(proof);
+ const reviewed=assessBackendFindings([escapedErrors],root,clock)[0].disposition;
+ assert.equal(reviewed.status,'not_affected');
+ assert.equal(reviewed.reviewedAt,'2026-12-04');
+ assert.equal(reviewed.evidence.mvcTestCase,'rejectedBindingFieldsReturnFixedJsonWithoutRejectedValues');
+ assert.throws(()=>assessBackendFindings([{...escapedErrors,modified:'2026-12-05T00:00:00Z'}],root,clock),/advisory changed/);
+ for(const source of ['EscapedErrors','RequestContext','setDefaultHtmlEscape(true)','errors.getFieldErrors()','errors.getFieldError( )']){
+  writeFileSync(join(root,'src/main/Controller0.java'),source);saveReport(proof);
+  assert.throws(()=>assessBackendFindings([escapedErrors],root,clock),/Escaped field errors configuration/);
  }
 });

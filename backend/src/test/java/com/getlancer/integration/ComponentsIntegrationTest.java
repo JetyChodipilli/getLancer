@@ -58,6 +58,24 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
     for(var view:applicationContext.getBeansOfType(org.springframework.web.servlet.View.class).values())
       assertFalse(view instanceof org.springframework.web.servlet.view.xslt.XsltView,view.getClass().getName());
   }
+  @Test void rejectedBindingFieldsReturnFixedJsonWithoutRejectedValues() throws Exception {
+    String rejectedTitle = "Synthetic rejected title ".repeat(6);
+    var result = mvc.perform(body(post("/api/v1/me/components"), "builder", Map.of(
+        "recipeSlug", "portfolio-card", "title", rejectedTitle,
+        "summary", "An original recipe with honest attribution.",
+        "contribution", "Selected the original MIT recipe for a specific portfolio use case.",
+        "rightsConsent", true)).accept("application/json"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().contentTypeCompatibleWith("application/json"))
+        .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+        .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"))
+        .andExpect(jsonPath("$.error.fieldErrors.title").value("Check this field and try again."))
+        .andReturn();
+    assertInstanceOf(org.springframework.web.bind.MethodArgumentNotValidException.class, result.getResolvedException());
+    assertNull(result.getModelAndView());
+    assertFalse(result.getResponse().getContentAsString().contains(rejectedTitle));
+  }
+
   @Test void mvcHandlersDoNotExposeSseFragmentRendering(){
     var mappings=applicationContext.getBeansOfType(org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping.class);
     int applicationHandlers=0;

@@ -32,6 +32,7 @@ export default function Confirmation() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [canRetry, setCanRetry] = useState(false);
+  const [needsNewLink, setNeedsNewLink] = useState(false);
 
   const invalidateLink = useCallback(() => {
     linkRevision.current++;
@@ -44,6 +45,7 @@ export default function Confirmation() {
     setMessage('');
     setError('');
     setCanRetry(false);
+    setNeedsNewLink(false);
     setBusy(false);
 
     try {
@@ -62,7 +64,9 @@ export default function Confirmation() {
 
       if (data.used) {
         setMessage(
-          'This response has already been recorded.'
+          data.kind==='EMAIL_VERIFICATION'?'Your email has already been verified.'
+            :data.kind==='PASSWORD_RESET'?'This password reset link has already been used.'
+              :'This response has already been recorded.'
         );
       }
     } catch (e) {
@@ -71,6 +75,7 @@ export default function Confirmation() {
       }
 
       setError((e as Error).message);
+      setNeedsNewLink(e instanceof ApiError && [400,404,410].includes(e.status));
 
       setCanRetry(
         !(e instanceof ApiError) ||
@@ -109,6 +114,7 @@ export default function Confirmation() {
         setMessage('');
         setBusy(false);
         setCanRetry(false);
+        setNeedsNewLink(false);
 
         setError(
           'Open the confirmation link from your email.'
@@ -193,6 +199,7 @@ export default function Confirmation() {
     } catch (e) {
       if (current === linkRevision.current) {
         setError((e as Error).message);
+        if(e instanceof ApiError&&e.status===410)setNeedsNewLink(true);
       }
     } finally {
       if (current === linkRevision.current) {
@@ -265,7 +272,7 @@ export default function Confirmation() {
             {message}
           </div>
         ) : (
-          context && (
+          context && !needsNewLink && (
             <form
               className="form"
               onSubmit={submit}
@@ -386,6 +393,18 @@ export default function Confirmation() {
             Retry checking link
           </button>
         )}
+
+        {needsNewLink && <section aria-labelledby="confirmation-recovery">
+          <h2 id="confirmation-recovery">Get a fresh link</h2>
+          <p>For account verification, log in and choose Resend email in your workspace. For a password reset, request a new link.</p>
+          <div className="policy-links">
+            <Link href="/login" className="button primary">Log in to resend verification</Link>
+            <Link href="/login?reset=1" className="button">Request a new password reset</Link>
+          </div>
+          <p>For an inquiry, reopen the original project and send a new brief if the confirmation window has expired.</p>
+        </section>}
+
+        {message&&kind==='PASSWORD_RESET'&&context?.used&&<Link href="/login?reset=1" className="button">Request a new password reset</Link>}
 
         <div
           className="policy-links"

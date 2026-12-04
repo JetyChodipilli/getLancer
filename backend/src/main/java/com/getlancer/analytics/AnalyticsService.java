@@ -94,6 +94,7 @@ public class AnalyticsService {
     if(body.get("properties") instanceof Map<?,?> properties && properties.get("mode") instanceof String requestedMode && Set.of("REPLAY","ILLUSTRATIVE").contains(requestedMode))
       throw new ApiError(400,"VALIDATION_ERROR","Replay and illustrative activity cannot be submitted as real observations.");
     Map<String, Object> context = cleanContext(body.get("properties"));
+    if (!event.equals("search_performed")) context.remove("searchCriteriaVersion");
     context.put("mode",mode); context.put("version",version);
     String session = null;
     if (!salt.isBlank() && body.get("sessionId") != null)
@@ -153,6 +154,8 @@ public class AnalyticsService {
           && n.intValue() >= 0
           && n.intValue() <= 100000) out.put(key, n.intValue());
     }
+    if (values.get("searchCriteriaVersion") instanceof Number version && version.doubleValue() == 2)
+      out.put("searchCriteriaVersion", 2);
     Map<String, Set<String>> enums =
         Map.of(
             "sourcePage",

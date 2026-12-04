@@ -12,6 +12,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -49,8 +50,9 @@ public class Errors {
   @ExceptionHandler(MethodArgumentNotValidException.class)
   ResponseEntity<?> validation(MethodArgumentNotValidException error) {
     Map<String, String> fields = new LinkedHashMap<>();
-    error.getBindingResult().getFieldErrors().stream().limit(30).forEach(field ->
-        fields.putIfAbsent(field.getField(), "Check this field and try again."));
+    error.getBindingResult().getAllErrors().stream()
+        .filter(FieldError.class::isInstance).map(FieldError.class::cast).limit(30)
+        .forEach(field -> fields.putIfAbsent(field.getField(), "Check this field and try again."));
     return api(new ApiError(400, "VALIDATION_ERROR", "Check the request fields and try again.", fields));
   }
 

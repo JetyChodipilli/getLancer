@@ -6,7 +6,7 @@ type RequestRow={path:string;method:string;body?:string;actor?:string;resolve:(r
 type HarnessWindow=Window&{requests:Omit<RequestRow,'resolve'>[];pending:RequestRow[];reloadCalls:number;reloadPending:((ok:boolean)=>void)[]};
 const profile={display_name:'First builder',headline:'A useful builder headline',bio:'A detailed description of the original work and experience.',technology:'Java',category:'Business',github_url:'',linkedin_url:'',website_url:'',country:'IN',time_zone:'Asia/Kolkata',languages:'English',availability_status:'BOOKED_UNTIL',booked_until:'2040-05-01',approval_status:'DRAFT'};
 
-async function fixture(page:Page,kind:'account'|'profile'|'login'|'signup'){
+async function fixture(page:Page,kind:'account'|'profile'|'login'|'signup',query=''){
  const component=kind==='account'?`
   function Harness(){const [email,setEmail]=React.useState('first@example.test');return <><button onClick={()=>setEmail('second@example.test')}>Switch identity</button><AccountSettings email={email}/></>;}`:kind==='profile'?`
   const first={id:'first',profile:${JSON.stringify(profile)}},second={id:'second',profile:{...first.profile,display_name:'Second builder',availability_status:'NOT_ACCEPTING',booked_until:null}};
@@ -27,8 +27,8 @@ async function fixture(page:Page,kind:'account'|'profile'|'login'|'signup'){
   plugin.onResolve({filter:/moderation-workflow$/},()=>({path:'moderation',namespace:'fixture'}));
   plugin.onLoad({filter:/.*/,namespace:'fixture'},args=>({contents:args.path==='link'?'import React from "react";export default function Link({href,children,...props}){return <a href={href} {...props}>{children}</a>}':'export default function ModerationWorkflow(){return null}',loader:'jsx',resolveDir:process.cwd()}));
  }}]})).outputFiles[0].text;
- await page.route('**/auth-audit-fixture',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Account audit regression</title></head><body><div id="root"></div></body></html>'}));
- await page.goto('/auth-audit-fixture');await page.addStyleTag({content:readFileSync('app/form-controls.css','utf8')});
+ await page.route(url=>url.pathname==='/auth-audit-fixture',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Account audit regression</title></head><body><div id="root"></div></body></html>'}));
+ await page.goto('/auth-audit-fixture'+query);await page.addStyleTag({content:readFileSync('app/form-controls.css','utf8')});
  const startupErrors:string[]=[];
  const captureStartupError=(error:Error)=>{startupErrors.push(error.message);};
  page.on('pageerror',captureStartupError);
@@ -45,6 +45,26 @@ async function fixture(page:Page,kind:'account'|'profile'|'login'|'signup'){
 async function respond(page:Page,path:string,body:unknown,status=200){
  await expect.poll(()=>page.evaluate(path=>(window as unknown as HarnessWindow).pending.some(row=>row.path===path),path)).toBe(true);
  await page.evaluate(({path,body,status})=>{const state=window as unknown as HarnessWindow,index=state.pending.findIndex(row=>row.path===path),row=state.pending.splice(index,1)[0];row.resolve(new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json'}}));},{path,body,status});
+}
+
+for(const [code,provider,message] of [
+ ['cancelled','google','Google sign-in was cancelled. You can try again or use your email.'],
+ ['cancelled','github','GitHub sign-in was cancelled. You can try again or use your email.'],
+ ['email_unverified','github','Verify your primary GitHub email before continuing.'],
+ ['unknown_callback','github','Sign-in could not be completed. Please try again.'],
+]){
+ test('OAuth callback displays the message for '+provider+' '+code,async({page})=>{
+  const query=new URLSearchParams({auth_error:code,provider});
+  const continuation={path:'/templates/example',created:Date.now()};
+  await page.addInitScript(record=>{
+   sessionStorage.setItem('getlancer.template-auth-return',JSON.stringify(record));
+  },continuation);
+  await fixture(page,'login','?'+query);
+  await respond(page,'/api/v1/auth/providers',{google:true,github:true});
+  await expect(page.getByRole('alert')).toHaveText(message);
+  await expect(page.getByRole('button',{name:'Log in',exact:true})).toBeEnabled();
+  expect(await page.evaluate(()=>sessionStorage.getItem('getlancer.template-auth-return'))).toBe(JSON.stringify(continuation));
+ });
 }
 async function finishRefresh(page:Page,ok:boolean){await expect.poll(()=>page.evaluate(()=>(window as unknown as HarnessWindow).reloadPending.length)).toBeGreaterThan(0);await page.evaluate(ok=>(window as unknown as HarnessWindow).reloadPending.shift()!(ok),ok);}
 const notice=(id:string,title:string)=>({id,title,created_at:'2026-01-01T00:00:00Z'});

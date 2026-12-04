@@ -47,7 +47,7 @@ test('a second email confirmation replaces the completed first response in the s
  expect(tokens).toEqual(['first','second']);
 });
 
-test('report target prefills after hydration and remains editable',async({page})=>{
+test('legacy report bookmark keeps the record ID available for correction',async({page})=>{
  await page.goto('/report?product=8c56a0d2-cf61-4bf1-8f0e-f1abfbb733ef');
  await expect(page.getByLabel('Record ID',{exact:true})).toHaveValue('8c56a0d2-cf61-4bf1-8f0e-f1abfbb733ef');
  await page.getByLabel('Record ID',{exact:true}).fill('corrected-id');

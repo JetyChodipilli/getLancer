@@ -17,7 +17,7 @@ test('retained component saves cannot remove the replacement account’s associa
   await login(page,'client');expect((await call(page,'/components/'+slug+'/save',{})).status()).toBe(200);
   await page.goto('/saved/components');await expect(page.getByRole('link',{name:'Portfolio project card',exact:true})).toBeVisible();
   await login(other,'builder');expect((await call(other,'/components/'+slug+'/save',{})).status()).toBe(200);
-  await page.locator('article').filter({has:page.getByRole('link',{name:'Portfolio project card',exact:true})}).getByRole('button',{name:'Remove',exact:true}).click();
+  await page.locator('article').filter({has:page.getByRole('link',{name:'Portfolio project card',exact:true})}).getByRole('button',{name:'Remove Portfolio project card',exact:true}).click();
   await expect(page.getByRole('link',{name:'Log in to view saved components',exact:true})).toBeVisible();
   expect((await (await call(other,'/me/saved-components')).json()).items.some((item:{slug:string})=>item.slug===slug)).toBe(true);
   await login(page,'client');expect((await (await call(page,'/me/saved-components')).json()).items.some((item:{slug:string})=>item.slug===slug)).toBe(true);

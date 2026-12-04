@@ -1,7 +1,7 @@
 {
   "schema": 2,
-  "reviewedAt": "2026-11-25",
-  "expiresAt": "2026-12-02T00:00:00Z",
+  "reviewedAt": "2026-12-03",
+  "expiresAt": "2026-12-10T00:00:00Z",
   "findings": [
     {
       "path": "backend/src/main/java/com/getlancer/admin/AdminController.java",
@@ -87,7 +87,7 @@
     },
     {
       "path": "backend/src/main/java/com/getlancer/admin/MarketplaceMetrics.java",
-      "sha256": "d99d22a752ca903f542ec6c3a1e0f98eb18854776304045d3086e5ed34a613fc"
+      "sha256": "f99b7feb8ec20194e2c51ceaa9df1763faab82ef7ef1fc06aaeabb80a9d45a37"
     },
     {
       "path": "backend/src/main/java/com/getlancer/admin/OperationsMetrics.java",
@@ -107,7 +107,7 @@
     },
     {
       "path": "backend/src/main/java/com/getlancer/analytics/AnalyticsService.java",
-      "sha256": "b08e71a608c9a600bfbc01035d7ff056cc4814a35808035f1a663ef16d6a5eee"
+      "sha256": "55db97ed2ba7ad962a833fc71df115665a014125ea479f8f264828009b7cf1d5"
     },
     {
       "path": "backend/src/main/java/com/getlancer/analytics/UsageCounters.java",
@@ -307,7 +307,7 @@
     },
     {
       "path": "backend/src/main/java/com/getlancer/dto/AnalyticsRequests.java",
-      "sha256": "2110d358a7f7ed2915436878af67cf5af75ab188c86258cc9e801abff40c0692"
+      "sha256": "37aec930466e581b8ff1593cea3fa3d8e6558ca60222bfd33647064f1ab3ef6c"
     },
     {
       "path": "backend/src/main/java/com/getlancer/dto/BusinessRequests.java",
@@ -739,7 +739,7 @@
     },
     {
       "path": "backend/src/main/java/com/getlancer/shared/Errors.java",
-      "sha256": "354186cc4801dbea8da7ca71ad0cf0fe6c4305388ca8584821411fb985da1ac0"
+      "sha256": "8878488c8cc2cf563151cecb119c3d9650537b75784cefb97432a99567493f62"
     },
     {
       "path": "backend/src/main/java/com/getlancer/shared/Pages.java",
@@ -1193,7 +1193,7 @@
     },
     {
       "path": "backend/src/test/java/com/getlancer/integration/AnalyticsCoverageIntegrationTest.java",
-      "sha256": "d2ca1568ac2731e5a6e07adf17c2485ebe01eba4917574056fac482674c9ef7e"
+      "sha256": "b7e4d7fa90b02379234f89bc42e304de3dddf82b39bd54b9e3f279cd08be4efb"
     },
     {
       "path": "backend/src/test/java/com/getlancer/integration/AuthAuditRegressionTest.java",
@@ -1217,7 +1217,7 @@
     },
     {
       "path": "backend/src/test/java/com/getlancer/integration/ComponentsIntegrationTest.java",
-      "sha256": "b357a4da8ce9da7f773d1b7951b301bde01402921b7c028b6df408659198341d"
+      "sha256": "ab33032e3ce0f36bcb5ae5cc05537b9fe7ee918f28b15e721e222a94ca91d17e"
     },
     {
       "path": "backend/src/test/java/com/getlancer/integration/ConciergeAuthorityLockIntegrationTest.java",
@@ -1313,7 +1313,7 @@
     },
     {
       "path": "backend/src/test/java/com/getlancer/integration/TypedRequestsIntegrationTest.java",
-      "sha256": "46d0a7fecec0594340149030a479be7b3976b765c87563a6f21023e6d6d825de"
+      "sha256": "f0aa77643b108bb6cba15b40175a524aa6baffc60fcee02f246c10f457199bc8"
     },
     {
       "path": "backend/src/test/java/com/getlancer/labs/LabAdapterPolicyTest.java",

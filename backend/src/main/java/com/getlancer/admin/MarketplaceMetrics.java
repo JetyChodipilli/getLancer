@@ -171,22 +171,28 @@ public class MarketplaceMetrics {
         """, to, from, to));
     Map<String, Object> search = db.queryForMap("""
         WITH observations AS (
-          SELECT CASE WHEN jsonb_typeof(context->'resultCount')='number'
+          SELECT context->'searchCriteriaVersion'='2'::jsonb AS current_criteria,
+            CASE WHEN jsonb_typeof(context->'resultCount')='number'
             AND context->>'resultCount' ~ '^[0-9]{1,6}$'
             THEN (context->>'resultCount')::integer ELSE NULL END AS results
           FROM analytics_events WHERE source='web' AND event_name='search_performed'
             AND created_at>=? AND created_at<=?
+        ), samples AS (
+          SELECT count(*) FILTER(WHERE current_criteria) AS received,
+            count(*) FILTER(WHERE current_criteria IS NOT TRUE) AS legacy,
+            count(results) FILTER(WHERE current_criteria AND results<=100000) AS sampled,
+            count(*) FILTER(WHERE current_criteria AND results BETWEEN 3 AND 100000) AS at_least_three,
+            count(*) FILTER(WHERE current_criteria AND results=0) AS zero_results
+          FROM observations
         )
-        SELECT count(*) AS "receivedEvents",count(results) FILTER(WHERE results<=100000) AS "sampleSearches",
-          count(*) FILTER(WHERE results BETWEEN 3 AND 100000) AS "searchesWithThreeResults",
-          count(*) FILTER(WHERE results=0) AS "noResultSearches",
-          round(100.0 * count(*) FILTER(WHERE results BETWEEN 3 AND 100000)
-            / nullif(count(results) FILTER(WHERE results<=100000),0),2) AS "threeResultPercent",
-          round(100.0 * count(*) FILTER(WHERE results=0)
-            / nullif(count(results) FILTER(WHERE results<=100000),0),2) AS "noResultPercent"
-        FROM observations
+        SELECT received AS "receivedEvents",legacy AS "legacyEvents",sampled AS "sampleSearches",
+          at_least_three AS "searchesWithThreeResults",zero_results AS "noResultSearches",
+          round(100.0 * at_least_three / nullif(sampled,0),2) AS "threeResultPercent",
+          round(100.0 * zero_results / nullif(sampled,0),2) AS "noResultPercent"
+        FROM samples
         """, from, to);
-    search.put("reason", "Optional consented web observations with a valid bounded result count, not all visitors or unique clients. Empty cohorts have no rate.");
+    search.put("criteriaVersion", 2);
+    search.put("reason", "Rates use consented search criteria observations with valid result counts. Rates appear when observations qualify.");
     search.putAll(db.queryForMap("""
         WITH observations AS (
           SELECT (context->>'resultCount')::integer AS results FROM analytics_events

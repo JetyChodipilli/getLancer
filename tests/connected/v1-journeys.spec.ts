@@ -73,6 +73,19 @@ async function search(page:Page,title:string){
  await expect(page.getByLabel('Project demos',{exact:true})).toHaveAttribute('aria-busy','false');
  await expect(page.getByText('Projects are illustrative.',{exact:false})).toHaveCount(0);
 }
+async function openSearchResult(page:Page,title:string){
+ const link=page.getByLabel('Project demos',{exact:true}).getByRole('link',{name:'Explore '+title,exact:true});
+ const href=await link.getAttribute('href');
+ assert.ok(href);
+ const origin=new URL(page.url()).origin;
+ const target=new URL(href,origin);
+ expect(target.origin).toBe(origin);
+ expect(target.pathname).toMatch(/^\/products\/[a-z0-9-]+$/);
+ expect(new URLSearchParams(target.searchParams.get('from')??'').get('q')).toBe(title);
+ await link.click();
+ await expect(page).toHaveURL(target.href);
+ return target.pathname;
+}
 async function reflow(page:Page){
  const viewport=page.viewportSize()!.width;
  const layout=await page.evaluate(viewport=>({width:document.documentElement.scrollWidth,viewport,
@@ -162,7 +175,7 @@ test('E2E-01 developer signs up, verifies delivered email, submits a profile and
   expect(publicPicture.headers()['content-type']).toBe('image/jpeg');
   expect(publicPicture.headers()['cache-control']).toContain('no-store');
   await workspace(page,'showcases');
-  await expect(page.getByRole('button',{name:'New draft',exact:true})).toBeEnabled();
+  await expect(page.getByRole('button',{name:/^(New draft|Create your first draft)$/})).toBeEnabled();
   await expect(page.getByText(/Your builder profile is in review\./)).toHaveCount(0);
   await reflow(page);await page.screenshot({path:info.outputPath('v1-onboarding-approved.png'),fullPage:true});
   expect(failures).toEqual([]);
@@ -176,16 +189,18 @@ test('E2E-02 publishes a new draft with a real screenshot, live URL, review and 
   await login(page,state.builder);await workspace(page,'profile');
   const avatarUrl=await uploadProfilePicture(page);
   await workspace(page,'showcases');
-  await page.getByRole('button',{name:'New draft',exact:true}).click();
+  await page.getByRole('button',{name:/^(New draft|Create your first draft)$/}).click();
   const dialog=page.getByRole('dialog');
   await dialog.getByLabel('Title',{exact:true}).fill(title);
   await dialog.getByLabel('Summary',{exact:true}).fill('Accessible stock and order management for small independent shops.');
   await dialog.getByLabel('Description',{exact:true}).fill('A working stock tracking showcase with product search, order history and accessible review controls.');
   await dialog.getByLabel('Contribution',{exact:true}).fill('Designed the schema and implemented the stock review and order history workflows.');
+  await dialog.getByRole('button',{name:'Publishing',exact:true}).click();
+  await choose(page,dialog,'Business category','Inventory');
+  await dialog.getByRole('checkbox',{name:'I have permission to showcase this work.',exact:true}).check();
+  await dialog.getByRole('button',{name:'Proof',exact:true}).click();
   await dialog.getByText('Optional links',{exact:true}).click();
   await dialog.getByLabel('Live demo URL',{exact:true}).fill('https://example.com/getlancer-v1-demo');
-  await choose(page,dialog,'Choose category','Inventory');
-  await dialog.getByRole('checkbox',{name:'I have permission to showcase this work.',exact:true}).check();
   const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGNQSjsDRAwQCgAilgVRqmC7UQAAAABJRU5ErkJggg==','base64');
   const coverPng=Buffer.from(await page.evaluate(()=>{
    const canvas=document.createElement('canvas');
@@ -210,6 +225,7 @@ test('E2E-02 publishes a new draft with a real screenshot, live URL, review and 
   await expect(dialog).not.toBeVisible();
   await expect(page.getByRole('tab',{name:'Drafts & review',exact:true})).toHaveAttribute('aria-selected','true');
   await card(page,title).getByRole('button',{name:'Edit showcase',exact:true}).click();
+  await dialog.getByRole('button',{name:'Proof',exact:true}).click();
   const [put]=await Promise.all([
    page.waitForResponse(r=>new URL(r.url()).origin==='http://localhost:9000'&&r.request().method()==='PUT'),
    mutation(page,'/developer/products/'+created.id+'/media/complete',()=>dialog.getByLabel('Add proof image (PNG or JPEG, up to 5 MB)',{exact:true}).setInputFiles({name:'v1-stock-proof.png',mimeType:'image/png',buffer:png})),
@@ -242,9 +258,7 @@ test('E2E-02 publishes a new draft with a real screenshot, live URL, review and 
   await mutation(page,'/developer/products/'+created.id+'/activate',()=>card(page,title).getByRole('button',{name:'Activate',exact:true}).click(),204);
   await page.getByRole('tab',{name:'Active (1)',exact:true}).click();await expect(card(page,title)).toBeVisible();
   await search(visitor.page,title);
-  const detailLink=visitor.page.getByLabel('Project demos',{exact:true}).getByRole('heading',{name:title,exact:true}).getByRole('link');
-  const detailPath=await detailLink.getAttribute('href');assert.match(detailPath||'',/^\/products\/[a-z0-9-]+$/);
-  await detailLink.click();await expect(visitor.page).toHaveURL(detailPath!);
+  await openSearchResult(visitor.page,title);
   await expect(visitor.page.getByRole('heading',{name:title,level:1,exact:true})).toBeVisible();
   const screenshot=visitor.page.getByRole('img',{name:title+' project screenshot',exact:true});
   await expect(screenshot).toHaveAttribute('src','/api/v1/media/'+created.id+'?variant=cover');
@@ -305,8 +319,7 @@ test('E2E-04 converts public search and a live-demo click into an email-confirme
   await login(owner.page,state.builder);await workspace(owner.page,'inquiries');
   await expect(owner.page.getByRole('heading',{name:'No qualified inquiries yet.',exact:true})).toBeVisible();
   await search(page,product.title);
-  await page.getByLabel('Project demos',{exact:true}).getByRole('heading',{name:product.title,exact:true}).getByRole('link').click();
-  await expect(page).toHaveURL('/products/'+product.slug);
+  expect(await openSearchResult(page,product.title)).toBe('/products/'+product.slug);
   const demo=page.getByRole('link',{name:'Open live demo',exact:true});
   await expect(demo).toHaveAttribute('rel','noopener noreferrer');
   const [popup,request]=await Promise.all([
@@ -314,14 +327,14 @@ test('E2E-04 converts public search and a live-demo click into an email-confirme
   ]);
   expect(request.isNavigationRequest()).toBeTruthy();await popup.close();
   await page.getByRole('link',{name:'Build something similar',exact:true}).click();
-  await expect(page.getByRole('heading',{name:'Tell the builder what you need.',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Tell '+state.builder.displayName+' about your project',exact:true})).toBeVisible();
   await page.getByLabel('Describe your project',{exact:true}).fill(description);
   await choose(page,page.locator('main'),'Choose budget','$3,000–$10,000 USD');
   await choose(page,page.locator('main'),'Choose timeline','1–3 months');
   await page.getByLabel('Your name',{exact:true}).fill(client.displayName);
   await page.getByLabel('Your email',{exact:true}).fill(client.email);
   await page.getByRole('textbox',{name:'Company Optional',exact:true}).fill('Synthetic conversion shop');
-  const created=await (await mutation(page,'/inquiries',()=>page.getByRole('button',{name:'Send inquiry',exact:true}).click(),201)).json();
+  const created=await (await mutation(page,'/inquiries',()=>page.getByRole('button',{name:'Save and verify email',exact:true}).click(),201)).json();
   assert.match(created.id,/^[a-f0-9-]{36}$/);
   await expect(page.getByRole('heading',{name:'Inquiry saved. Check your inbox.',exact:true})).toBeVisible();
   await workspace(owner.page,'inquiries');await expect(owner.page.getByText(description,{exact:true})).toHaveCount(0);
@@ -398,13 +411,15 @@ test('E2E-06 reports a public showcase, triages it, suspends it and shows the ow
  try{
   await search(page,product.title);await expect(page.getByLabel('Project demos',{exact:true}).getByRole('heading',{name:product.title,exact:true})).toBeVisible();
   await page.goto('/products/'+product.slug);await page.getByRole('link',{name:'Report this project',exact:true}).click();
-  await expect(page.getByLabel('Record ID',{exact:true})).toHaveValue(product.id);
-  await choose(page,page.locator('main'),'Reason','Misleading claim');
+  await expect(page.getByRole('region',{name:'Reporting this project',exact:true})).toContainText(product.title);
+  await expect(page.getByLabel('Record ID',{exact:true})).toHaveCount(0);
+  await page.getByRole('combobox',{name:'Reason',exact:true}).selectOption('MISLEADING_CLAIM');
   await page.getByLabel('What happened?',{exact:true}).fill(detail);
   const submitted=await mutation(page,'/reports',()=>page.getByRole('button',{name:'Submit report',exact:true}).click(),201);
-  expect(submitted.request().postDataJSON()).toMatchObject({reason:'MISLEADING_CLAIM'});
+  expect(submitted.request().postDataJSON()).toMatchObject({reason:'MISLEADING_CLAIM',targetId:product.id,targetType:'PRODUCT'});
   const report=await submitted.json();
   assert.match(report.reference,/^[a-f0-9-]{36}$/);await expect(page.getByText('Your report has been saved for review.',{exact:true})).toBeVisible();
+  await expect(page.getByText(report.reference,{exact:true})).toBeVisible();
   await login(admin.page,'admin');
   const triagePanel=await moderationTool(admin.page,'Report triage');
   const triage=triagePanel.locator('article.panel').filter({has:admin.page.getByText(detail,{exact:true})});

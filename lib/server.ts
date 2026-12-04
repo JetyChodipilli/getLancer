@@ -13,6 +13,32 @@ export async function backendOrigin() {
   return resolveBackendOrigin(config);
 }
 export type Catalog = { items: Product[]; preview: boolean; totalItems: number; totalPages: number; filters: Filters };
+export class CatalogReadError extends Error {
+  constructor(public readonly status: number, public readonly reference: string) {
+    super(status === 429 ? 'Too many requests. Wait a moment before trying again.'
+      : status === 404 ? 'The project catalogue could not be found.'
+        : 'The project catalogue is temporarily unavailable. Try loading it again.');
+    this.name = 'CatalogReadError';
+  }
+}
+
+function catalogFailure(status: number, response?: Response): never {
+  const supplied = response?.headers.get('X-Request-ID');
+  const reference = supplied && /^[a-zA-Z0-9_-]{1,64}$/.test(supplied) ? supplied : crypto.randomUUID();
+  console.error('catalogue_read_failed', {status, reference});
+  throw new CatalogReadError(status, reference);
+}
+
+function isCatalogPage(value: unknown): value is Pick<Catalog, 'items' | 'totalItems' | 'totalPages'> {
+  if (!value || typeof value !== 'object') return false;
+  const {items, totalItems, totalPages} = value as Record<string, unknown>;
+  return Array.isArray(items)
+    && items.every(item => item && typeof item === 'object'
+      && ['id','slug','title','builder','builderSlug','technology','summary'].every(key => typeof item[key] === 'string'))
+    && typeof totalItems === 'number' && Number.isSafeInteger(totalItems) && totalItems >= items.length
+    && typeof totalPages === 'number' && Number.isSafeInteger(totalPages) && totalPages >= 0;
+}
+
 export async function getCatalog(filters: Filters = emptyFilters, builder = ''): Promise<Catalog> {
   const origin = await backendOrigin();
   if (!origin) {
@@ -21,9 +47,13 @@ export async function getCatalog(filters: Filters = emptyFilters, builder = ''):
   }
   const params = filterParams(filters); params.set('size', '12');
   if (builder) params.set('builder', builder);
-  const res = await fetch(origin + '/api/v1/products?' + params, { cache: 'no-store', signal: AbortSignal.timeout(15000) });
-  if (!res.ok) throw Error('Marketplace is temporarily unavailable');
-  return { ...(await res.json()), preview: false, filters };
+  const res = await fetch(origin + '/api/v1/products?' + params, {
+    cache: 'no-store', signal: AbortSignal.timeout(15000),
+  }).catch(() => catalogFailure(503));
+  if (!res.ok) catalogFailure(res.status, res);
+  const data: unknown = await res.json().catch(() => catalogFailure(502, res));
+  if (!isCatalogPage(data)) catalogFailure(502, res);
+  return { items:data.items, totalItems:data.totalItems, totalPages:data.totalPages, preview:false, filters };
 }
 export async function getProduct(slug: string): Promise<(Product & { builderAvatarUrl?: string }) | undefined> {
   const origin = await backendOrigin();

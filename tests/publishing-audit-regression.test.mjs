@@ -28,13 +28,47 @@ function routine(source,name,context){
  return Function(...Object.keys(context),js+';return '+name+';')(...Object.values(context));
 }
 function deferred(){let resolve;const promise=new Promise(done=>{resolve=done;});return{promise,resolve};}
-function stateContext(source,extra={}){const values={},context={ApiError,needsReload:false,...(source===workspace?{historyGeneration:{current:0},mounted:{current:true},authority:{current:{actor:extra.currentUser?.current?.id||null,epoch:0,fenced:false}},mutation:{current:null},writeGeneration:{current:0},pendingWrites:{current:new Set()}}:{}),...extra};for(const name of source.match(/\bset[A-Z]\w*/g)||[])context[name]=value=>{values[name]=typeof value==='function'?value(values[name]||0):value;};if(source===workspace){context.closeHistory=routine(workspace,'closeHistory',context);context.sessionDenied=routine(workspace,'sessionDenied',{ApiError});}if(source.includes('function uncertain('))context.uncertain=routine(source,'uncertain',{ApiError});return{values,context};}
+function stateContext(source,extra={}){
+ const values={};
+ const workspaceState=source===workspace?{
+  historyGeneration:{current:0},mounted:{current:true},authority:{current:{actor:extra.currentUser?.current?.id||null,epoch:0,fenced:false}},
+  mutation:{current:null},writeGeneration:{current:0},pendingWrites:{current:new Set()},editorOpener:{current:null},window:{location:{search:''}},
+ }:{};
+ const context={ApiError,needsReload:false,...workspaceState,...extra};
+ for(const name of source.match(/\bset[A-Z]\w*/g)||[])context[name]=value=>{values[name]=typeof value==='function'?value(values[name]||0):value;};
+ if(source===workspace){
+  for(const name of ['closeHistory','sessionDenied','identityDenied','approvedBuilder','requestedTab','moderationList'])context[name]=routine(workspace,name,context);
+ }
+ if(source.includes('function uncertain('))context.uncertain=routine(source,'uncertain',{ApiError});
+ return{values,context};
+}
 
 test('showcase refresh preserves the authenticated editor on a transient read failure',async()=>{
  const original={id:'builder',roles:['DEVELOPER']};let cleared=0;
- const {context,values}=stateContext(workspace,{loadGeneration:{current:0},inquiryGeneration:{current:0},currentUser:{current:original},status:'DRAFT',inquiryFilter:'',clearPrivate:()=>{cleared++;},api:async path=>{if(path==='/me')return original;throw new ApiError('Temporary read outage','UNAVAILABLE',503);}});
+ const {context,values}=stateContext(workspace,{loadGeneration:{current:0},inquiryGeneration:{current:0},currentUser:{current:original},status:'DRAFT',inquiryFilter:'',clearPrivate:()=>{cleared++;},api:async path=>{
+  if(path==='/me')return original;
+  if(path.startsWith('/developer/products'))throw new ApiError('Temporary read outage','UNAVAILABLE',503);
+  if(path==='/developer/inquiries')return{items:[{id:'current-inquiry'}]};
+  return {};
+ }});
  const load=routine(workspace,'load',context);
- assert.equal(await load(),false);assert.equal(cleared,0);assert.equal(values.setMe,undefined);assert.equal(values.setEdit,undefined);assert.match(values.setError,/Temporary read outage/);assert.equal(values.setLoading,false);
+ assert.equal(await load(),false);assert.equal(cleared,0);assert.equal(values.setMe,original);assert.equal(values.setEdit,undefined);assert.equal(values.setError,undefined);
+ assert.deepEqual(values.setSectionIssues.showcases,{message:'Temporary read outage',denied:false});
+ assert.deepEqual(values.setInquiries,[{id:'current-inquiry'}]);assert.equal(values.setLoading,false);
+});
+
+test('a showcase-only denial clears its private records without signing out the verified account',async()=>{
+ const user={id:'builder',roles:['DEVELOPER']};
+ const {context,values}=stateContext(workspace,{loadGeneration:{current:0},inquiryGeneration:{current:0},currentUser:{current:user},status:'ACTIVE',inquiryFilter:'',clearPrivate:()=>assert.fail('unexpected identity reset'),api:async path=>{
+  if(path==='/me')return user;
+  if(path.startsWith('/developer/products'))throw new ApiError('Showcase permission withdrawn','FORBIDDEN',403);
+  if(path==='/developer/inquiries')return{items:[{id:'authorized-inquiry'}]};
+  return {};
+ }});
+ assert.equal(await routine(workspace,'load',context)(),false);
+ assert.equal(values.setMe,user);assert.equal(values.setEdit,null);assert.deepEqual(values.setItems,[]);
+ assert.deepEqual(values.setSectionIssues.showcases,{message:'Showcase permission withdrawn',denied:true});
+ assert.deepEqual(values.setInquiries,[{id:'authorized-inquiry'}]);
 });
 
 test('a late showcase response cannot replace the latest lifecycle selection',async()=>{
@@ -56,7 +90,7 @@ test('workspace authority reset invalidates an outstanding private read',async()
 });
 
 test('an identity change clears the previous editor and installs the new account inquiry list',async()=>{
- const user={id:'new-account',roles:['DEVELOPER']};const {context,values}=stateContext(workspace,{window:{location:{search:''}},loadGeneration:{current:0},inquiryGeneration:{current:0},currentUser:{current:{id:'old-account'}},status:'ACTIVE',inquiryFilter:'',api:async path=>path==='/me'?user:path.startsWith('/developer/products')?{items:[],totalOwned:0}:path==='/developer/analytics'?{}:{items:[{id:'new-inquiry'}]}});context.clearPrivate=routine(workspace,'clearPrivate',context);assert.equal(await routine(workspace,'load',context)(),true);assert.equal(values.setEdit,null);assert.equal(values.setMe.id,'new-account');assert.deepEqual(values.setInquiries,[{id:'new-inquiry'}]);
+ const user={id:'new-account',roles:['DEVELOPER'],emailVerified:true,profile:{approval_status:'APPROVED'}};const {context,values}=stateContext(workspace,{loadGeneration:{current:0},inquiryGeneration:{current:0},currentUser:{current:{id:'old-account',roles:['DEVELOPER']}},status:'ACTIVE',inquiryFilter:'',api:async path=>path==='/me'?user:path.startsWith('/developer/products')?{items:[],totalOwned:0}:path==='/developer/analytics'?{}:{items:[{id:'new-inquiry'}]}});context.clearPrivate=routine(workspace,'clearPrivate',context);assert.equal(await routine(workspace,'load',context)(),true);assert.equal(values.setEdit,null);assert.equal(values.setMe.id,'new-account');assert.deepEqual(values.setInquiries,[{id:'new-inquiry'}]);
 });
 
 test('template refresh retains release forms on outage and clears them on authority loss',async()=>{

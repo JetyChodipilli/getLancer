@@ -1,0 +1,74 @@
+.project-detail .project-proof {
+  grid-area: preview;
+  display: grid;
+  min-width: 0;
+  gap: 14px;
+  padding: 18px;
+}
+
+.project-proof-heading,
+.project-proof-demo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+.project-proof-heading h2 {
+  margin: 0;
+  font-size: 21px;
+  line-height: 1.3;
+}
+
+.project-proof-heading span,
+.project-proof .project-proof-note {
+  color: var(--paper-muted);
+  font-size: 14px;
+  margin: 3px 0 0;
+}
+
+.project-proof-demo {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--paper-line);
+}
+
+.project-proof .project-proof-status {
+  display: inline-block;
+  margin: 0;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--paper-canvas);
+  color: var(--paper-ink);
+  font-size: 14px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.project-proof .project-proof-status[data-state="REACHABLE"] {
+  background: var(--feedback-success-surface);
+  color: var(--feedback-success);
+}
+
+.project-proof .project-proof-status:is([data-state="BLOCKED"], [data-state="UNREACHABLE"]) {
+  background: var(--feedback-warning-surface);
+  color: var(--feedback-warning);
+}
+
+.project-proof .detailpreview {
+  min-width: 0;
+  margin: 0;
+}
+
+.project-proof .proofgallery {
+  gap: 12px;
+}
+
+.project-detail .project-builder .project-detail-actions {
+  margin: 12px 0;
+}
+
+@media (max-width: 479px) {
+  .project-detail .project-proof { padding: 14px; }
+  .project-proof-demo .button { max-width: 100%; }
+}

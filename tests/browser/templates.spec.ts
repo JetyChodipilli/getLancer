@@ -11,3 +11,51 @@ test('seller preview uploads metadata, records rights consent and exposes a sepa
 test('public source catalog and license detail reflow with clear sample labels and return keyboard focus',async({page})=>{
  await page.goto('/templates');await expect(page.getByRole('heading',{name:'A head start, with the source.',exact:true})).toBeVisible();await expect(page.getByText('Sample catalogue · Explore listings and license steps.',{exact:false})).toBeVisible();await noOverflow(page);await page.getByRole('link',{name:'Approval portal starter',exact:true}).click();await expect(page.getByRole('heading',{name:'Your license',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Review license & buy',exact:true})).toHaveCount(0);await noOverflow(page);await page.goto('/preview/templates');const create=page.getByRole('button',{name:'Create template',exact:true});await create.click();const dialog=page.getByRole('dialog');await expect(dialog.getByLabel('Approved public proof project',{exact:true})).toBeFocused();await dialog.getByLabel('Template title',{exact:true}).fill('Source tools');await dialog.getByLabel('Short summary',{exact:true}).fill('A clear and accessible template starter.');await dialog.getByLabel('What is included?',{exact:true}).fill('A release with useful source files and detailed setup notes.');await dialog.getByLabel('Approved public proof project',{exact:true}).selectOption('sample-proof');await dialog.getByLabel('License terms',{exact:true}).fill('One commercial end product; modification is allowed and template redistribution is prohibited.');await dialog.getByLabel('Price (INR)',{exact:true}).fill('5.001');await dialog.getByRole('button',{name:'Create template draft',exact:true}).click();await expect(dialog.getByLabel('Price (INR)',{exact:true})).toHaveAttribute('aria-invalid','true');const summary=dialog.locator('.form-error-summary');await expect(summary).toBeFocused();await summary.getByRole('button',{name:/^price:/i}).click();await expect(dialog.getByLabel('Price (INR)',{exact:true})).toBeFocused();await noOverflow(page);await page.keyboard.press('Escape');await expect(dialog).not.toBeVisible();await expect(create).toBeFocused();
 });
+
+test('connected purchase history skips seller proof reads and gated downloads',async({page})=>{
+ const account='20000000-0000-4000-8000-000000000003';
+ const proofPages:number[]=[];
+ const downloads:string[]=[];
+ let releaseProof!:()=>void;
+ const proofPending=new Promise<void>(resolve=>releaseProof=resolve);
+ const project=(id:string,visibility='PUBLIC')=>({id,title:id,visibility,approvalStatus:'APPROVED',lifecycleStatus:'ACTIVE'});
+ const purchase={id:'test-purchase',title:'Fixture source license',version:'1.1.0',currency:'INR',
+  mode:'test',status:'CAPTURED',downloadAvailable:true,amountMinor:42000,refundedMinor:0,licenseTerms:'Original license terms.'};
+ const list=<T,>(items:T[])=>({items,page:0,size:12,hasMore:false,totalItems:items.length,totalPages:items.length?1:0});
+ await page.route('**/api/v1/**',async route=>{
+  const request=route.request(),url=new URL(request.url());
+  if(url.pathname==='/api/v1/me')return route.fulfill({json:{id:account,roles:['DEVELOPER','CLIENT']}});
+  if(url.pathname==='/api/v1/me/templates')return route.fulfill({json:list([])});
+  if(url.pathname==='/api/v1/me/template-purchases')return route.fulfill({json:list([purchase])});
+  if(url.pathname==='/api/v1/developer/products'){
+   expect(request.headers()['x-getlancer-account']).toBe(account);
+   const index=Number(url.searchParams.get('page'));
+   proofPages.push(index);
+   if(index===0){await proofPending;return route.fulfill({json:{items:[project('First reviewed project'),project('Private project','PRIVATE')],hasMore:true}});}
+   return route.fulfill({json:{items:[project('Second reviewed project')],hasMore:false}});
+  }
+  if(url.pathname.endsWith('/download'))downloads.push(url.pathname);
+  return route.fulfill({status:404,json:{error:{code:'NOT_FOUND',message:'The fixture has no such record.'}}});
+ });
+ try{
+  await page.goto('/workspace/templates?tab=purchases');
+  const bought=page.getByTestId('template-purchase');
+  await expect(bought.getByRole('heading',{name:'Fixture source license'})).toBeVisible();
+  await expect(bought.getByRole('button',{name:'Download purchased source'})).toBeDisabled();
+  expect(proofPages).toEqual([]);
+
+  await page.getByRole('tab',{name:'Your releases'}).click();
+  const create=page.getByRole('button',{name:'Create template',exact:true});
+  await create.click();
+  const dialog=page.getByRole('dialog');
+  await expect(dialog.getByRole('status')).toHaveText('Loading approved proof projects…');
+  await expect.poll(()=>[...proofPages]).toEqual([0]);
+  releaseProof();
+  const choices=dialog.getByLabel('Approved public proof project',{exact:true});
+  await expect(choices.getByRole('option')).toHaveText(['Select your project','First reviewed project','Second reviewed project']);
+  await page.keyboard.press('Escape');
+  await expect(create).toBeFocused();
+  expect(proofPages).toEqual([0,1]);
+  expect(downloads).toEqual([]);
+ }finally{releaseProof();}
+});

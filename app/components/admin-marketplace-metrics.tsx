@@ -10,7 +10,7 @@ export type MarketplaceMetricsData = {
  outcomes: Outcomes;
  slots: Slots & {timeToThreeReason:string;blockedActivationReason:string};
  portfolioCohorts: {activeShowcaseCohort:number;builders:number;qualifiedInquiries:number;confirmedHires:number;inquiryToHirePercent:Count}[];
- search: Search & {reason:string;fallbackCoverageReason:string};
+ search: Search & {reason:string;fallbackCoverageReason:string;criteriaVersion?:number;legacyEvents?:Count};
  safety: Safety & {bySeverity:{severity:string;reports:number}[];byReason:{reason:string;reports:number}[];reportActionRateReason:string};
 };
 
@@ -51,10 +51,10 @@ export default function AdminMarketplaceMetrics({metrics}:{metrics:MarketplaceMe
     ['Clients with multiple confirmed hires',outcomes.repeatHiredClients],['Builders receiving a qualified lead',outcomes.leadRecipients],
     ['Lead share received by the top 10% of recipient builders',outcomes.top10LeadSharePercent,'percent'],
    ]}/><p className="muted">Concentration uses {value(outcomes.topBuilderCount)} of {value(outcomes.leadRecipients)} builders who received leads, rounded up; they received {value(outcomes.topBuilderLeadCount)} qualified inquiries. Counts do not expose client identities.</p></details>
-   <details><summary>Search liquidity</summary><p className="muted">{search.reason}</p><Facts items={[
-    ['Web search events received',search.receivedEvents],['Searches with a valid result count',search.sampleSearches],['Searches with at least three results',search.searchesWithThreeResults],
+   <details><summary>Search liquidity</summary><p className="muted">{search.reason}</p>{search.criteriaVersion===2&&<p className="muted">Search criteria metrics · version 2</p>}<Facts items={[
+    [search.criteriaVersion===2?'Current search observations':'Web search events received',search.receivedEvents],['Searches with a valid result count',search.sampleSearches],['Searches with at least three results',search.searchesWithThreeResults],
     ['Three-result search rate',search.threeResultPercent,'percent'],['Searches returning no results',search.noResultSearches],['No-result search rate',search.noResultPercent,'percent'],
-   ]}/><p className="muted">Fallback coverage: {value(search.fallbackCoveragePercent,'percent')}. {search.fallbackCoverageReason}</p></details>
+   ]}/>{search.legacyEvents!==undefined&&<Facts items={[['Historical search events under the previous method',search.legacyEvents]]}/>}<p className="muted">Fallback coverage: {value(search.fallbackCoveragePercent,'percent')}. {search.fallbackCoverageReason}</p></details>
    <details><summary>Showcase capacity and activity</summary><Facts items={[
     ['Eligible builders',slots.eligibleBuilders],['Total active-showcase capacity',slots.totalCapacity],['Active showcases using capacity, including private proof',slots.activeUsage],
     ['Available active-showcase slots',slots.availableCapacity],['Capacity utilisation',slots.utilisationPercent,'percent'],['Builders exceeding capacity',slots.overCapacityBuilders],

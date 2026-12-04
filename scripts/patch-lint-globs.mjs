@@ -231,8 +231,8 @@ if (missingDevPackages && omittedDev && process.env.CI !== "true") {
     if (!`${packageRoot}${sep}`.startsWith(modulesRoot)) throw new Error(`Unexpected plugin location: ${name}`);
     packageRoots.set(name, packageRoot);
     const requirePlugin = createRequire(packageJson);
-    if (json(requirePlugin.resolve("minimatch/package.json")).version !== "11.0.4") {
-      throw new Error(`Expected patched minimatch 11.0.4 for ${name}.`);
+    if (json(requirePlugin.resolve("minimatch/package.json")).version !== "11.0.10") {
+      throw new Error(`Expected patched minimatch 11.0.10 for ${name}.`);
     }
   }
   // Check every version, full source hash and hunk before writing any file.

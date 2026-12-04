@@ -18,3 +18,6 @@
 /* Keep short purchase states intact while long release titles wrap. */
 .commerce-row-heading>div{min-width:0;flex:1}
 .commerce-row-heading>.commerce-badge{white-space:nowrap;overflow-wrap:normal}
+.commerce-card{position:relative}
+.commerce-card h2 a::after{position:absolute;inset:0;content:''}
+.commerce-card:focus-within{outline:2px solid var(--paper-focus,#354bc7);outline-offset:2px}
