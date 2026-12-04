@@ -81,6 +81,9 @@ export default async function Detail({params,searchParams}:Props) {
     <Link href={back ?? '/'} className="project-detail-back"><ArrowLeft size={16} aria-hidden="true"/> {back ? 'Back to results' : 'Explore projects'}</Link>
     <header className="intro project-detail-intro">
       <div><p className="eyebrow">{category} / {projectType}</p><h1>{title}</h1><p>{summary}</p></div>
+      {illustrative && canInquire && <div className="project-detail-actions">
+        <Link className="button primary" href={demoProjectPath('inquiry',product.slug)}>Try a sample inquiry <ArrowUpRight size={16} aria-hidden="true"/></Link>
+      </div>}
     </header>
     {illustrative && <p className="samplebar project-detail-sample">Illustrative project · Inquiries and reports use sample data.</p>}
     <div className="detailgrid project-detail-grid">
@@ -119,10 +122,10 @@ export default async function Detail({params,searchParams}:Props) {
           : <span className="muted">No published client reviews yet.</span>}</p>}
         {!canInquire && <p>Currently unavailable for inquiries.</p>}
         <div className="project-detail-actions">
-          {canInquire && (illustrative
-            ? <Link className="button primary" href={demoProjectPath('inquiry',product.slug)}>Try a sample inquiry <ArrowUpRight size={16} aria-hidden="true"/></Link>
-            : <><Link data-proof-event="build_similar_click" className="button primary" href={inquiryPath}>Build something similar</Link>
-                <Link className="button" href={inquiryPath + '&requestType=NEW_BUILD'}>Hire this builder</Link></>)}
+          {canInquire && !illustrative && <>
+            <Link data-proof-event="build_similar_click" className="button primary" href={inquiryPath}>Build something similar</Link>
+            <Link className="button" href={inquiryPath + '&requestType=NEW_BUILD'}>Hire this builder</Link>
+          </>}
           <Link className="button" href={builderPath}>View builder profile</Link>
         </div>
         {!illustrative && <p className="muted">Discuss scope with the builder. Manage agreed milestones and connected payments in Delivery &amp; payments.</p>}

@@ -86,8 +86,9 @@
     "undici": "7.30.2",
     "fast-uri": "3.1.9",
     "zod": "4.6.7",
-    "minimatch": "11.0.4",
-    "picomatch": "npm:@ryotsu/picomatch@4.0.7-a"
+    "minimatch": "11.0.10",
+    "picomatch": "npm:@ryotsu/picomatch@4.0.7-a",
+    "ws": "8.23.1"
   },
   "packageManager": "npm@11.19.1"
 }

@@ -61,6 +61,7 @@ function sessionDenied(problem: unknown) {
 }
 export default function Workspace(){const {categories,technologies,taxonomyError}=useTaxonomy();const [formError,setFormError]=useState<ApiError|null>(null);const [inquiryFilter,setInquiryFilter]=useState('');const [generation,setGeneration]=useState(0);const [activeCount,setActiveCount]=useState(0);const [publishing,setPublishing]=useState<ProjectCapacity|null>(null);const [productPage,setProductPage]=useState({page:0,hasMore:false});const [me,setMe]=useState<User|null>(null);const [error,setError]=useState('');const [loading,setLoading]=useState(true);const [items,setItems]=useState<WorkspaceProduct[]>([]);const [inquiries,setInquiries]=useState<Inquiry[]>([]);const [inquiryPage,setInquiryPage]=useState<PageInfo|null>(null);const [stats,setStats]=useState<Analytics>({});const [tab,setTab]=useState('showcases');const [status,setStatus]=useState('ACTIVE');const [edit,setEdit]=useState<ShowcaseEdit|null>(null);const [busy,setBusy]=useState(false);const [message,setMessage]=useState('');const [needsReload,setNeedsReload]=useState(false);const [writeFence,setWriteFence]=useState(false);const [review,setReview]=useState<{kind:string;item:ModerationItem;target?:ReportTarget}|null>(null);const [queue,setQueue]=useState<WorkspaceProduct[]>([]);const [profiles,setProfiles]=useState<ProfileQueue[]>([]);const [reports,setReports]=useState<ReportItem[]>([]);const [reviews,setReviews]=useState<ReviewItem[]>([]);const [history,setHistory]=useState<InquiryHistory|null>(null);const loadGeneration=useRef(0),inquiryGeneration=useRef(0),historyGeneration=useRef(0),mounted=useRef(true),currentUser=useRef<User|null>(null),mutation=useRef<symbol|null>(null),writeGeneration=useRef(0),pendingWrites=useRef(new Set<symbol>());
 const [moderationPages,setModerationPages]=useState<PageInfo[]>([]);
+const moderationTotalsEpoch=useRef(-1);
 const [sectionIssues,setSectionIssues]=useState<Partial<Record<WorkspaceSection,SectionIssue>>>({});
 const [identityIssue,setIdentityIssue]=useState('');
 const [totalOwned,setTotalOwned]=useState<number|null>(null);
@@ -128,23 +129,25 @@ async function load(only?:WorkspaceSection){
   const epoch=authority.current.epoch,expectedWriteGeneration=writeGeneration.current;
   const current=()=>mounted.current&&run===loadGeneration.current&&expectedWriteGeneration===writeGeneration.current&&!pendingWrites.current.size&&epoch===authority.current.epoch&&authority.current.actor===user.id;
   const readModeration=admin&&includes('moderation');
-  const [p,i,a,projects,people,reportItems,reviewItems]=await Promise.allSettled([
-   includes('showcases')?accountApi<ProductPage>(user.id,'/developer/products?lifecycleStatus='+status):null,
-   includes('inquiries')?accountApi<PageInfo&Collection<Inquiry>>(user.id,'/developer/inquiries'+(changed||accessChanged?'':inquiryFilter)):null,
-   includes('analytics')?accountApi<Analytics>(user.id,'/developer/analytics'):null,
-   readModeration?accountApi<PageInfo&Collection<WorkspaceProduct>>(user.id,moderationList('projects')):null,
-   readModeration?accountApi<PageInfo&Collection<ProfileQueue>>(user.id,'/admin/profiles/pending'):null,
-   readModeration?accountApi<PageInfo&Collection<ReportItem>>(user.id,moderationList('reports')):null,
-   readModeration?accountApi<PageInfo&Collection<ReviewItem>>(user.id,'/admin/reviews'):null,
+  async function read<T>(enabled:boolean,path:string):Promise<PromiseSettledResult<T|null>>{
+   try{
+    return {status:'fulfilled',value:enabled?await accountApi<T>(user.id,path):null};
+   }catch(problem){
+    if(identityDenied(problem))throw problem;
+    return {status:'rejected',reason:problem};
+   }
+  }
+  const [p,i,a,projects,people,reportItems,reviewItems]=await Promise.all([
+   read<ProductPage>(includes('showcases'),'/developer/products?lifecycleStatus='+status),
+   read<PageInfo&Collection<Inquiry>>(includes('inquiries'),'/developer/inquiries'+(changed||accessChanged?'':inquiryFilter)),
+   read<Analytics>(includes('analytics'),'/developer/analytics'),
+   read<PageInfo&Collection<WorkspaceProduct>>(readModeration,moderationList('projects')),
+   read<PageInfo&Collection<ProfileQueue>>(readModeration,'/admin/profiles/pending'),
+   read<PageInfo&Collection<ReportItem>>(readModeration,moderationList('reports')),
+   read<PageInfo&Collection<ReviewItem>>(readModeration,'/admin/reviews'),
   ] as const);
   if(!current())return false;
   const responses=[p,i,a,projects,people,reportItems,reviewItems];
-  const lost=responses.find(result=>result.status==='rejected'&&identityDenied(result.reason));
-  if(lost?.status==='rejected'){
-   clearPrivate();
-   setError((lost.reason as ApiError).message);
-   return false;
-  }
 
   const updates:Partial<Record<WorkspaceSection,SectionIssue|undefined>>={};
   function failed(section:WorkspaceSection,result:PromiseSettledResult<unknown>){
@@ -206,7 +209,10 @@ async function load(only?:WorkspaceSection){
    setModerationPages([]);setQueue([]);setProfiles([]);setReports([]);setReviews([]);setReview(null);
   }
   setSectionIssues(previous=>({...previous,...updates}));
-  if(!scope||scope==='moderation')setGeneration(value=>value+1);
+  if(!scope||scope==='moderation'){
+   if(readModeration)moderationTotalsEpoch.current=epoch;
+   setGeneration(value=>value+1);
+  }
   const complete=responses.every(result=>result.status==='fulfilled');
   if(!scope&&complete){
    authority.current.fenced=false;
@@ -217,7 +223,7 @@ async function load(only?:WorkspaceSection){
   return complete;
  }catch(problem){
   if(!mounted.current||run!==loadGeneration.current)return false;
-  if(sessionDenied(problem)){
+  if(identityDenied(problem)||sessionDenied(problem)){
    clearPrivate();
    setError((problem as Error).message);
   }else if(!currentUser.current){
@@ -258,7 +264,8 @@ const returningToModeration=useEffectEvent(()=>{
    ||mutation.current||document.querySelector('[role="dialog"], [role="alertdialog"], dialog[open]'))return;
  void load();
 });
-const viewingAdmin=tab==='admin'&&!!me?.roles.includes('ADMIN');
+const adminAccount=!!me?.roles.includes('ADMIN');
+const viewingAdmin=tab==='admin'&&adminAccount;
 useEffect(()=>{
  if(!viewingAdmin)return;
  const refresh=()=>returningToModeration();
@@ -266,7 +273,7 @@ useEffect(()=>{
  return ()=>document.removeEventListener('visibilitychange',refresh);
 },[viewingAdmin]);
 useEffect(()=>{
- if(!setModerationTotals||!me?.roles.includes('ADMIN'))return;
+ if(!setModerationTotals||!adminAccount||moderationTotalsEpoch.current!==actorEpoch)return;
  const controller=new AbortController();
  void request('/admin/metrics?section=moderation',{cache:'no-store',signal:controller.signal}).then(raw=>{
   if(!controller.signal.aborted&&request.isCurrent())setModerationTotals(readModerationTotals(raw));
@@ -274,7 +281,7 @@ useEffect(()=>{
   if(!controller.signal.aborted&&request.isCurrent())setModerationTotals(null);
  });
  return ()=>{controller.abort();setModerationTotals(undefined);};
-},[generation,me?.roles,request,setModerationTotals]);
+},[generation,adminAccount,actorEpoch,request,setModerationTotals]);
 function closeHistory(){historyGeneration.current++;setHistory(null);}
 function inquiryFailure(problem:unknown){if(request.isCurrent())setError((problem as Error).message);}
 async function openHistory(id:string){

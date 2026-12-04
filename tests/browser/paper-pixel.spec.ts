@@ -193,6 +193,23 @@ test('@cross-browser narrow navigation is keyboard recoverable and pages fit at 
   await capture(page, info, 'narrow-signup');
 });
 
+test('@cross-browser lab service errors fit at 320px with a request reference', async ({page}) => {
+  await page.setViewportSize({width: 320, height: 812});
+  const reference = '8f1d9e98-4de9-4260-876b-1fa06ee13f8a';
+  await page.route(/\/api\/v1\/(?:lab-manifests|me)$/, route => route.fulfill({
+    status: 503,
+    json: {error: {
+      code: 'BACKEND_NOT_CONFIGURED',
+      message: 'Account and inquiry services are not available in this design preview.',
+      requestId: reference,
+    }},
+  }));
+  await page.goto('/labs');
+  await expect(page.getByRole('heading', {name: 'No certified labs yet', exact: true})).toBeVisible();
+  await expect(page.locator('.lab-allowance')).toContainText(reference);
+  await fits(page);
+});
+
 test('@cross-browser reduced motion keeps discovery and auth content visible without infinite motion', async ({page}) => {
   const taxonomyRequests: string[] = [];
   page.on('request', request => {

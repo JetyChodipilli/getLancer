@@ -16,7 +16,7 @@ async function bundle(){
    name:'team-search-harness',setup(builder){
     builder.onResolve({filter:/^next\/link$/},()=>({path:'next-link',namespace:'harness'}));
     builder.onLoad({filter:/.*/,namespace:'harness'},()=>({contents:`export default function Link({children,...props}){return <a {...props}>{children}</a>}`,loader:'jsx',resolveDir:process.cwd()}));
-    builder.onLoad({filter:/\/lib\/team-demo\.ts$/},args=>({loader:'ts',contents:readFileSync(args.path,'utf8').replace('export function createTeamDemo()','function createBaseTeamDemo()')+`
+    builder.onLoad({filter:/[\\/]lib[\\/]team-demo\.ts$/},args=>({loader:'ts',contents:readFileSync(args.path,'utf8').replace('export function createTeamDemo()','function createBaseTeamDemo()')+`
      window.candidateRequests=[];window.holdCandidates=false;
      export function createTeamDemo(){const demo=createBaseTeamDemo(),original=demo.request;return {...demo,request(path,init){
       if(!path.includes('/candidates?'))return original(path,init);

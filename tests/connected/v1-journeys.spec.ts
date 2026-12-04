@@ -73,6 +73,19 @@ async function search(page:Page,title:string){
  await expect(page.getByLabel('Project demos',{exact:true})).toHaveAttribute('aria-busy','false');
  await expect(page.getByText('Projects are illustrative.',{exact:false})).toHaveCount(0);
 }
+async function openSearchResult(page:Page,title:string){
+ const link=page.getByLabel('Project demos',{exact:true}).getByRole('link',{name:'Explore '+title,exact:true});
+ const href=await link.getAttribute('href');
+ assert.ok(href);
+ const origin=new URL(page.url()).origin;
+ const target=new URL(href,origin);
+ expect(target.origin).toBe(origin);
+ expect(target.pathname).toMatch(/^\/products\/[a-z0-9-]+$/);
+ expect(new URLSearchParams(target.searchParams.get('from')??'').get('q')).toBe(title);
+ await link.click();
+ await expect(page).toHaveURL(target.href);
+ return target.pathname;
+}
 async function reflow(page:Page){
  const viewport=page.viewportSize()!.width;
  const layout=await page.evaluate(viewport=>({width:document.documentElement.scrollWidth,viewport,
@@ -245,9 +258,7 @@ test('E2E-02 publishes a new draft with a real screenshot, live URL, review and 
   await mutation(page,'/developer/products/'+created.id+'/activate',()=>card(page,title).getByRole('button',{name:'Activate',exact:true}).click(),204);
   await page.getByRole('tab',{name:'Active (1)',exact:true}).click();await expect(card(page,title)).toBeVisible();
   await search(visitor.page,title);
-  const detailLink=visitor.page.getByLabel('Project demos',{exact:true}).getByRole('heading',{name:title,exact:true}).getByRole('link');
-  const detailPath=await detailLink.getAttribute('href');assert.match(detailPath||'',/^\/products\/[a-z0-9-]+$/);
-  await detailLink.click();await expect(visitor.page).toHaveURL(detailPath!);
+  await openSearchResult(visitor.page,title);
   await expect(visitor.page.getByRole('heading',{name:title,level:1,exact:true})).toBeVisible();
   const screenshot=visitor.page.getByRole('img',{name:title+' project screenshot',exact:true});
   await expect(screenshot).toHaveAttribute('src','/api/v1/media/'+created.id+'?variant=cover');
@@ -308,8 +319,7 @@ test('E2E-04 converts public search and a live-demo click into an email-confirme
   await login(owner.page,state.builder);await workspace(owner.page,'inquiries');
   await expect(owner.page.getByRole('heading',{name:'No qualified inquiries yet.',exact:true})).toBeVisible();
   await search(page,product.title);
-  await page.getByLabel('Project demos',{exact:true}).getByRole('heading',{name:product.title,exact:true}).getByRole('link').click();
-  await expect(page).toHaveURL('/products/'+product.slug);
+  expect(await openSearchResult(page,product.title)).toBe('/products/'+product.slug);
   const demo=page.getByRole('link',{name:'Open live demo',exact:true});
   await expect(demo).toHaveAttribute('rel','noopener noreferrer');
   const [popup,request]=await Promise.all([

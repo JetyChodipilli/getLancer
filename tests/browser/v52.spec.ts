@@ -66,5 +66,5 @@ test('original study planner source downloads preserve hash and avoid fabricated
 });
 
 test('consent does not turn sample component interactions into real observations',async({page})=>{
- const events:unknown[]=[];await page.addInitScript(()=>localStorage.setItem('getlancer.analytics','yes'));await page.route('**/api/v1/analytics/events',route=>{events.push(route.request().postDataJSON());return route.fulfill({json:{recorded:false}});});await page.goto('/components');await page.getByRole('link',{name:/Try /}).first().click();await page.getByRole('tab',{name:'Source',exact:true}).click();await expect(page.getByRole('tab',{name:'Source',exact:true})).toHaveAttribute('aria-selected','true');expect(events).toEqual([]);
+ const events:unknown[]=[];await page.addInitScript(()=>localStorage.setItem('getlancer.analytics','yes'));await page.route('**/api/v1/analytics/events',route=>{events.push(route.request().postDataJSON());return route.fulfill({json:{recorded:false}});});await page.goto('/components');await page.getByRole('link',{name:'Studio navigation',exact:true}).click();await page.getByRole('tab',{name:'Source',exact:true}).click();await expect(page.getByRole('tab',{name:'Source',exact:true})).toHaveAttribute('aria-selected','true');expect(events).toEqual([]);
 });

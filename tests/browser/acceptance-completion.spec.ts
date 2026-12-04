@@ -77,6 +77,7 @@ for(const width of widths)test('new route shells retain keyboard focus, reduced-
    const phone=page.getByRole('button',{name:'Phone',exact:true}),before=await phone.boundingBox();await phone.click();await expect(phone).toHaveAttribute('aria-pressed','true');await unchanged(before,phone);
    await page.getByRole('tab',{name:'Source',exact:true}).click();await expect(page.getByRole('tabpanel')).toContainText('index.html');
   }else if(path==='/college-projects'){
+   await page.getByText('Filter options',{exact:true}).click();
    const filter=page.getByLabel('Access mode',{exact:true}),before=await filter.boundingBox();await filter.selectOption('FREE');await unchanged(before,filter);
   }else if(path==='/preview/college-projects'){
    await page.getByRole('button',{name:'New education release',exact:true}).click();

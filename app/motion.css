@@ -13,6 +13,7 @@
 .studio-shell .studio-page-head,
 main.wrap:not(.marketplace) > :is(.intro, .panel, .detailgrid, h1),
 main.wrap:not(.marketplace) > .stack > .panel,
+main.customer-report-page .customer-form-content > form.customer-form,
 main.wrap.teams-page > .team-hero,
 main.commerce-public > :is(.commerce-catalog-head, .commerce-detail-grid) {
   animation: application-settle 480ms var(--app-motion-ease) backwards;

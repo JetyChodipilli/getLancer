@@ -49,7 +49,7 @@ test('a successful terminal review page needs no retry or continuation request',
 });
 
 test('saved initial loading and malformed/failed page0 cannot become an empty list or page1 retry',async({page})=>{
- await mount(page,'saved');await expect(page.getByRole('status')).toHaveText('Loading saved projects…');await expect(page.getByText('Your next idea could be here.',{exact:true})).toHaveCount(0);await expect(page.getByRole('button',{name:'Load more saved projects',exact:true})).toHaveCount(0);
+ await mount(page,'saved');await expect(page.getByRole('status').filter({hasText:/^Loading saved projects…$/})).toBeVisible();await expect(page.getByText('Your next idea could be here.',{exact:true})).toHaveCount(0);await expect(page.getByRole('button',{name:'Load more saved projects',exact:true})).toHaveCount(0);
  await respond(page,saved,failure('Saved service unavailable'),503);const retry=page.getByRole('button',{name:'Retry loading saved projects',exact:true});await expect(page.getByRole('alert')).toContainText('Saved service unavailable');
  await retry.click();await respond(page,saved,{items:projects(0,1),hasMore:true});await expect(page.getByRole('alert')).toContainText('could not be verified');await expect(page.getByRole('button',{name:'Load more saved projects',exact:true})).toHaveCount(0);
  await retry.click();await respond(page,saved,first([]));await expect(page.getByText('Your next idea could be here.',{exact:true})).toBeVisible();await expect(page.getByRole('alert')).toHaveCount(0);await expect(page.getByRole('button',{name:'Load more saved projects',exact:true})).toHaveCount(0);

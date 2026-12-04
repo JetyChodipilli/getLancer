@@ -52,3 +52,8 @@
   .kit-browse-page .kit-grid[aria-label="Component results"] .kit-art,
   .kit-browse-page .kit-college-art { aspect-ratio: 16 / 9; }
 }
+
+@media (max-width: 399px) {
+  /* Keep the accent on its own line while the display serif loads. */
+  .kit-component-head h1 span { display: block; }
+}

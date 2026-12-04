@@ -2,6 +2,9 @@ import {test,expect,type Page} from '@playwright/test';
 import {build} from 'esbuild';
 import {readFileSync} from 'node:fs';
 
+// The fixed UTC follow-up is compared to a browser-local input.
+test.use({timezoneId:'UTC'});
+
 type AuditState={holdSearch:boolean;releaseSearch?:()=>void;denySearch:boolean;denyWrite:boolean;failAfterWrite:boolean;failRefresh:boolean;failModeration:boolean;failQueue:boolean;denyBusinessPage:boolean;writes:{path:string;body:Record<string,unknown>}[]};
 type AuditWindow=Window&{teamBusinessAudit:AuditState};
 
@@ -10,8 +13,8 @@ async function render(page:Page,kind:'team'|'business'='team'){
  const result=await build({stdin:{contents:`import {createRoot} from 'react-dom/client';import ${component} from './app/components/${file}';createRoot(document.getElementById('root')).render(<${component} demo/>);`,resolveDir:process.cwd(),loader:'tsx'},bundle:true,write:false,format:'iife',jsx:'automatic',loader:{'.css':'empty'},define:{'process.env.NODE_ENV':'"test"'},plugins:[{name:'audit-fixture',setup(plugin){
   plugin.onResolve({filter:/^next\/link$/},()=>({path:'link',namespace:'fixture'}));
   plugin.onLoad({filter:/.*/,namespace:'fixture'},()=>({contents:'export default function Link({children,...props}){return <a {...props}>{children}</a>}',loader:'jsx',resolveDir:process.cwd()}));
-  plugin.onLoad({filter:/\/lib\/(team|business)-demo\.ts$/},args=>{
-   const team=args.path.endsWith('/team-demo.ts'),factory=team?'createTeamDemo':'createBusinessDemo';
+  plugin.onLoad({filter:/[\\/]lib[\\/](team|business)-demo\.ts$/},args=>{
+   const team=/[\\/]team-demo\.ts$/.test(args.path),factory=team?'createTeamDemo':'createBusinessDemo';
    const source=readFileSync(args.path,'utf8').replace('export function '+factory+'()','function createBaseDemo()').replace('followUpAt:future(3)',"followUpAt:'2020-01-02T03:04:57.123Z'").replace("assigneeId:'business',followUpAt:","assigneeId:'expired-assignee',followUpAt:");
    return {loader:'ts',contents:source+`
     export function ${factory}(){const demo=createBaseDemo(),original=demo.request;window.teamBusinessAudit={writes:[],holdSearch:false,denySearch:false,denyWrite:false,failAfterWrite:false,failRefresh:false,failModeration:false,failQueue:false,denyBusinessPage:false};

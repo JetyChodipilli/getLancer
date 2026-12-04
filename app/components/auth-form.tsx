@@ -36,7 +36,8 @@ import { api, ApiError } from '@/lib/api';
 
 type Mode = 'login' | 'signup' | 'reset' | 'mfa';
 
-const googleErrors: Record<string, string> = {
+const providerErrorMessages = new Map(Object.entries({
+  email_unverified: 'Verify your primary GitHub email before continuing.',
   cancelled:
     'Google sign-in was cancelled. You can try again or use your email.',
   expired:
@@ -55,7 +56,7 @@ const googleErrors: Record<string, string> = {
     'Administrator sign-in requires your password and authenticator code.',
   account_unavailable:
     'This account cannot sign in. Use your existing account or contact support.',
-};
+}));
 
 const fieldIds: Record<string, string> = {
   name: 'auth-name',
@@ -196,24 +197,13 @@ export function AuthForm({
     );
 
     const code = query.get('auth_error');
+    if (!code) return;
 
+    const provider = query.get('provider') === 'github' ? 'GitHub' : 'Google';
+    const message = providerErrorMessages.get(code) ??
+      'Sign-in could not be completed. Please try again.';
     const frame = requestAnimationFrame(() => {
-      if (code) {
-        saveTemplateAuthReturn();
-        setError(
-          code === 'email_unverified'
-            ? 'Verify your primary GitHub email before continuing.'
-            : (
-                googleErrors[code] ||
-                'Sign-in could not be completed. Please try again.'
-              ).replaceAll(
-                'Google',
-                query.get('provider') === 'github'
-                  ? 'GitHub'
-                  : 'Google'
-              )
-        );
-      }
+      setError(message.replaceAll('Google', provider));
     });
 
     return () => cancelAnimationFrame(frame);
