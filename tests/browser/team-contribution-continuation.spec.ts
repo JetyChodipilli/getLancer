@@ -35,7 +35,7 @@ async function fixture(availability='AVAILABLE_NOW'){
 }
 
 async function open(page:Page,availability?:string){await page.setContent('<div id="root"></div>');await page.addScriptTag({content:await fixture(availability)});await expect(page.getByRole('heading',{name:'Northstar Studio',exact:true})).toBeVisible()}
-async function memberProjects(page:Page){await open(page);await page.locator('.studio-preview > summary').click();await page.getByLabel('Preview actor',{exact:false}).selectOption('member');await expect(page.getByText('Member access',{exact:true})).toBeVisible();await page.getByRole('tab',{name:'Projects',exact:true}).click()}
+async function memberProjects(page:Page){await open(page);await page.locator('.studio-preview > summary').click();await page.getByLabel('Preview actor',{exact:false}).selectOption('member');await expect(page.locator('.team-context').getByText('Member',{exact:true})).toBeVisible();await page.getByRole('tab',{name:'Projects',exact:true}).click()}
 const row=(page:Page,title:string)=>page.locator('.team-row').filter({has:page.getByRole('heading',{name:title,exact:true})});
 
 test('a member withdraws older consent independently and shares beyond 50 products with retry and retained selection',async({page})=>{
@@ -70,13 +70,13 @@ test('denied product continuation clears private choices and an old actor respon
  await expect(page.getByRole('link',{name:'Log in',exact:true})).toBeVisible();
  await page.evaluate(()=>(window as unknown as State).denyProductPage=false);
  await page.getByRole('button',{name:'Retry your workspace',exact:true}).click();
- await expect(page.getByText('Member access',{exact:true})).toBeVisible();await page.getByText('Contribute your product',{exact:true}).click();
+ await expect(page.locator('.team-context').getByText('Member',{exact:true})).toBeVisible();await page.getByText('Contribute your product',{exact:true}).click();
  await expect(page.getByLabel('Your approved public product',{exact:true}).locator('option')).toHaveCount(51);
  await page.evaluate(()=>(window as unknown as State).holdProductPage=true);
  await page.getByRole('button',{name:'Load more of your products',exact:true}).click();
  await expect(page.getByRole('button',{name:'Loading…',exact:true})).toBeDisabled();
  await page.getByLabel('Preview actor',{exact:false}).selectOption('owner');
- await expect(page.getByText('Owner access',{exact:true})).toBeVisible();
+ await expect(page.locator('.team-context').getByText('Owner',{exact:true})).toBeVisible();
  await page.evaluate(()=>{const state=window as unknown as State;state.holdProductPage=false;state.releaseProductPage!()});
  await page.getByRole('tab',{name:'Projects',exact:true}).click();await page.getByText('Contribute your product',{exact:true}).click();
  await expect(page.getByLabel('Your approved public product',{exact:true}).locator('option[value^="member-older-"]')).toHaveCount(0);

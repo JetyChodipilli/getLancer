@@ -45,7 +45,7 @@ async function mount(page:Page,query=''){
   }));
   plugin.onResolve({filter:/workspace-frame$/},()=>({path:'frame',namespace:'boundary-fixture'}));
   plugin.onResolve({filter:/use-taxonomy$/},()=>({path:'taxonomy',namespace:'boundary-fixture'}));
-  plugin.onLoad({filter:/.*/,namespace:'boundary-fixture'},args=>({contents:args.path==='link'?'export default function Link({href,children,prefetch,...props}){return <a href={href} {...props}>{children}</a>}':args.path==='frame'?'export function WorkspaceFrame({title,children,actions}){return <main><h1>{title}</h1>{actions}{children}</main>}':'export function useTaxonomy(){return {categories:["Business"],technologies:["React"],taxonomyError:""}}',loader:'jsx',resolveDir:process.cwd()}));
+  plugin.onLoad({filter:/.*/,namespace:'boundary-fixture'},args=>({contents:args.path==='link'?'export default function Link({href,children,prefetch,...props}){return <a href={href} {...props}>{children}</a>}':args.path==='frame'?'export function WorkspaceFrame({title,description,children,actions}){return <main><h1>{title}</h1>{description&&<p>{description}</p>}{actions}{children}</main>}':'export function useTaxonomy(){return {categories:["Business"],technologies:["React"],taxonomyError:""}}',loader:'jsx',resolveDir:process.cwd()}));
  }}]}).then(result=>result.outputFiles[0].text));
  await page.route(url=>url.pathname==='/core-account-boundary-fixture',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Core account boundary</title></head><body><div id="root"></div></body></html>'}));
  await page.goto('/core-account-boundary-fixture'+query);
@@ -75,7 +75,7 @@ async function records(page:Page,actor=A,status='ACTIVE',inquiries=first([inquir
   respond(page,'/api/v1/developer/analytics',{},200,'GET',actor),
  ]);
 }
-async function load(page:Page,actor=A){await respond(page,'/api/v1/me',user(actor));await records(page,actor);await expect(page.getByRole('heading',{name:actor===A?'Welcome, Actor A.':'Welcome, Actor B.',exact:true})).toBeVisible();}
+async function load(page:Page,actor=A){await respond(page,'/api/v1/me',user(actor));await records(page,actor);await expect(page.getByText(actor===A?'Welcome, Actor A.':'Welcome, Actor B.',{exact:true})).toBeVisible();}
 async function account(page:Page){await page.getByRole('tab',{name:'Account',exact:true}).click();await respond(page,'/api/v1/notifications',first([notification()],true),200,'GET',A);await respond(page,'/api/v1/me/appeals',first(),200,'GET',A);await respond(page,'/api/v1/me/moderation-decisions',first(),200,'GET',A);}
 async function startReload(page:Page,actor=A){await page.getByRole('tab',{name:'Showcases',exact:true}).click();await page.getByRole('tab',{name:'Drafts & review',exact:true}).click();await respond(page,'/api/v1/me',user(actor));await pending(page,'/api/v1/developer/products?lifecycleStatus=DRAFT','GET',actor);}
 async function loseResponse(page:Page,path:string,method:string){
@@ -92,7 +92,7 @@ test('a failed workspace section preserves the session and retries only that sec
   respond(page,'/api/v1/developer/inquiries',first(),200,'GET',A),
   respond(page,'/api/v1/developer/analytics',{error:{code:'UNAVAILABLE',message:'Analytics is temporarily unavailable.'}},503,'GET',A),
  ]);
- await expect(page.getByRole('heading',{name:'Welcome, Actor A.',exact:true})).toBeVisible();
+ await expect(page.getByText('Welcome, Actor A.',{exact:true})).toBeVisible();
  await expect(page.getByRole('link',{name:'Log in',exact:true})).toHaveCount(0);
  await expect(page.getByRole('tab',{name:'Analytics',exact:true})).toHaveAttribute('aria-selected','true');
  await page.getByRole('button',{name:'Retry analytics',exact:true}).click();
@@ -219,7 +219,7 @@ test('proof upload retains staged bytes after a failed fresh read and retry conf
 });
 
 test('proof upload cannot confirm old actor bytes after the fresh read changes accounts',async({page})=>{
- await stageProofUpload(page);await respond(page,'/api/v1/me',user(B));await records(page,B,'ACTIVE',first());await expect(page.getByRole('heading',{name:'Welcome, Actor B.',exact:true})).toBeVisible();await expect(page.getByRole('dialog')).toHaveCount(0);await settle(page);
+ await stageProofUpload(page);await respond(page,'/api/v1/me',user(B));await records(page,B,'ACTIVE',first());await expect(page.getByText('Welcome, Actor B.',{exact:true})).toBeVisible();await expect(page.getByRole('dialog')).toHaveCount(0);await settle(page);
  expect(await page.evaluate(path=>(window as unknown as Harness).calls.filter(call=>call.path===path),proofBase+'/media/complete')).toEqual([]);await expect(page.getByText('Image upload confirmed. Add a description and save.',{exact:true})).toHaveCount(0);
  await page.getByRole('tab',{name:'Profile',exact:true}).click();await page.getByRole('button',{name:'Save profile',exact:true}).click();await pending(page,'/api/v1/developer/profile','PUT',B);await respond(page,'/api/v1/developer/profile',{error:{code:'VALIDATION_ERROR',message:'Synthetic current rejection.'}},400,'PUT',B);
 });
@@ -249,9 +249,9 @@ for(const status of [401,403])test('unmounted child '+status+' denial invalidate
 
 test('a late previous-actor child denial leaves the successfully loaded new account intact',async({page})=>{
  await mount(page);await load(page);await page.getByRole('tab',{name:'Account',exact:true}).click();await pending(page,'/api/v1/notifications','GET',A);
- await startReload(page,B);await records(page,B,'DRAFT',first());await expect(page.getByRole('heading',{name:'Welcome, Actor B.',exact:true})).toBeVisible();
+ await startReload(page,B);await records(page,B,'DRAFT',first());await expect(page.getByText('Welcome, Actor B.',{exact:true})).toBeVisible();
  await respond(page,'/api/v1/notifications',denied,401,'GET',A);await settle(page);
- await expect(page.getByRole('heading',{name:'Welcome, Actor B.',exact:true})).toBeVisible();await expect(page.getByRole('link',{name:'Log in',exact:true})).toHaveCount(0);
+ await expect(page.getByText('Welcome, Actor B.',{exact:true})).toBeVisible();await expect(page.getByRole('link',{name:'Log in',exact:true})).toHaveCount(0);
  await page.getByRole('tab',{name:'Profile',exact:true}).click();await expect(page.getByLabel('Display name',{exact:true})).toHaveValue('Actor B builder');
 });
 
@@ -269,7 +269,7 @@ test('export succeeds for the bound actor and a new actor cannot reuse an old ex
  await expect(page.getByText('Your account export is ready.',{exact:true})).toBeVisible();expect(await page.evaluate(()=>(window as unknown as Harness).downloads)).toEqual(['getlancer-account.json']);
  await page.getByRole('button',{name:'Download my account data',exact:true}).click();await pending(page,'/api/v1/me/export','GET',A);
  await startReload(page,B);await records(page,B,'DRAFT',first());await respond(page,'/api/v1/me/export',{account:{id:A},secret:'Private actor A export'},200,'GET',A);await settle(page);
- expect(await page.evaluate(()=>(window as unknown as Harness).downloads)).toEqual(['getlancer-account.json']);await expect(page.getByRole('heading',{name:'Welcome, Actor B.',exact:true})).toBeVisible();
+ expect(await page.evaluate(()=>(window as unknown as Harness).downloads)).toEqual(['getlancer-account.json']);await expect(page.getByText('Welcome, Actor B.',{exact:true})).toBeVisible();
 });
 
 test('a retained profile cannot write through a different cookie actor',async({page})=>{
@@ -360,7 +360,7 @@ test('a parent read begun before an uncertain write cannot release its fence or 
 
 test('a previous actor write settling late cannot fence the successfully loaded new actor',async({page})=>{
  await mount(page);await load(page);await page.getByRole('tab',{name:'Profile',exact:true}).click();await page.getByRole('button',{name:'Save profile',exact:true}).click();await pending(page,'/api/v1/developer/profile','PUT',A);
- await startReload(page,B);await records(page,B,'DRAFT',first());await expect(page.getByRole('heading',{name:'Welcome, Actor B.',exact:true})).toBeVisible();await loseResponse(page,'/api/v1/developer/profile','PUT');await settle(page);
+ await startReload(page,B);await records(page,B,'DRAFT',first());await expect(page.getByText('Welcome, Actor B.',{exact:true})).toBeVisible();await loseResponse(page,'/api/v1/developer/profile','PUT');await settle(page);
  await expect(page.getByRole('button',{name:'Reload workspace',exact:true})).toHaveCount(0);await page.getByRole('tab',{name:'Profile',exact:true}).click();await page.getByRole('button',{name:'Save profile',exact:true}).click();await pending(page,'/api/v1/developer/profile','PUT',B);
  await respond(page,'/api/v1/developer/profile',{error:{code:'VALIDATION_ERROR',message:'Synthetic current rejection.'}},400,'PUT',B);
 });

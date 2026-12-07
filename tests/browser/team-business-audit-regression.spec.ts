@@ -50,7 +50,7 @@ for(const refresh of ['actor','same workspace'] as const)test('initial builder s
  await render(page);await controls(page);await members(page);await page.evaluate(()=>(window as unknown as AuditWindow).teamBusinessAudit.holdSearch=true);
  await page.getByRole('button',{name:'Search builders',exact:true}).click();
  await expect.poll(()=>page.evaluate(()=>!!(window as unknown as AuditWindow).teamBusinessAudit.releaseSearch)).toBe(true);
- if(refresh==='actor'){await page.getByLabel('Preview actor',{exact:false}).selectOption('recruiter');await expect(page.getByText('Recruiter access',{exact:true})).toBeVisible();}
+ if(refresh==='actor'){await page.getByLabel('Preview actor',{exact:false}).selectOption('recruiter');await expect(page.locator('.team-context').getByText('Recruiter',{exact:true})).toBeVisible();}
  else{await page.getByRole('button',{name:'Reset sample data',exact:true}).click();await expect(page.getByText('Loading team workspace…',{exact:true})).toHaveCount(0);}
  await page.evaluate(()=>(window as unknown as AuditWindow).teamBusinessAudit.releaseSearch!());await members(page);
  await expect(page.getByText('Previous actor builder · Held search',{exact:true})).toHaveCount(0);

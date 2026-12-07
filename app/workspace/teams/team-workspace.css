@@ -1,0 +1,166 @@
+.studio-shell.paper-studio.team-workspace .studio-head-actions {
+  gap: 12px;
+}
+
+.studio-shell.paper-studio.team-workspace .studio-page-head:has(.team-create[open]) {
+  flex-wrap: wrap;
+}
+
+.studio-shell.paper-studio.team-workspace .studio-head-actions:has(.team-create[open]) {
+  width: min(100%, 680px);
+  max-width: 100%;
+  padding-top: 0;
+}
+
+.studio-shell.paper-studio.team-workspace .team-create:not([open]) {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.studio-shell.paper-studio.team-workspace .team-create[open] {
+  order: 1;
+  width: 100%;
+}
+
+.studio-shell.paper-studio.team-workspace .team-create > summary.button {
+  width: fit-content;
+  margin: 0;
+}
+
+.studio-shell.paper-studio.team-workspace .team-create > summary.button::before {
+  content: none;
+}
+
+.studio-shell.paper-studio.team-workspace .team-create[open] > summary.button {
+  padding-block: 10px;
+  margin-bottom: 12px;
+}
+
+.studio-shell.paper-studio.team-workspace .team-context {
+  gap: 12px 16px;
+  padding: 16px;
+  margin-bottom: 20px;
+  position: relative;
+}
+
+.studio-shell.paper-studio.team-workspace .team-context-mark {
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+}
+
+.team-workspace .team-switcher {
+  display: grid;
+  gap: 8px;
+  width: min(18rem, 100%);
+  min-width: 0;
+}
+
+.team-workspace .team-switcher > [aria-busy]:empty {
+  display: none;
+}
+
+.team-workspace .team-switcher select {
+  min-height: 44px;
+}
+
+.team-workspace .team-context .team-public-action {
+  margin-inline-start: auto;
+}
+
+.team-workspace .team-attention ul {
+  display: grid;
+  gap: 8px;
+}
+
+.team-workspace .team-recent {
+  margin-bottom: 24px;
+}
+
+.studio-shell.paper-studio.team-workspace .team-recent .studio-section-head {
+  align-items: center;
+  padding-bottom: 8px;
+}
+
+.studio-shell.paper-studio.team-workspace .team-recent .studio-section-head .link {
+  margin-top: 0;
+}
+
+.team-workspace .team-recent-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.team-workspace .team-recent-list > li {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding-block: 12px;
+  border-bottom: 1px solid var(--studio-line);
+}
+
+.team-workspace .team-recent-list .studio-person-avatar {
+  width: 36px;
+  height: 36px;
+  margin: 0;
+}
+
+.team-workspace .team-recent-list p,
+.team-workspace .team-recent-list time,
+.team-workspace .team-recent-empty {
+  color: var(--studio-muted);
+  font-size: 0.875rem;
+}
+
+.team-workspace .team-recent-list p {
+  margin: 2px 0 0;
+}
+
+.team-workspace .team-recent-list strong {
+  overflow-wrap: anywhere;
+}
+
+.team-workspace .team-recent-empty {
+  margin: 12px 0 0;
+}
+
+.studio-shell.paper-studio.team-workspace .team-moderation {
+  margin-block: 24px;
+}
+
+@media (max-width: 640px) {
+  .studio-shell.paper-studio.team-workspace .team-context {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr);
+  }
+
+  .team-workspace .team-context .team-badge {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  .team-workspace .team-context .team-public-action {
+    grid-column: 1 / -1;
+    justify-self: start;
+    width: auto;
+    margin-inline-start: 0;
+  }
+
+  .studio-shell.paper-studio.team-workspace .studio-tabs {
+    flex-wrap: wrap;
+    gap: 0 12px;
+    overflow-x: visible;
+  }
+
+  .team-workspace .team-recent-list > li {
+    grid-template-columns: 36px minmax(0, 1fr);
+    gap: 4px 12px;
+  }
+
+  .team-workspace .team-recent-list time {
+    grid-column: 2;
+  }
+}

@@ -6,6 +6,11 @@ async function actor(page:Page,side:'BUYER'|'SELLER'){
  await page.getByLabel('Preview actor',{exact:true}).selectOption(side);
  await expect(page.getByText(side==='SELLER'?'Private engagement · seller workspace':'Private engagement · buyer workspace',{exact:true})).toBeVisible();
 }
+async function section(page:Page,name:'Proposal'|'Milestones'|'Activity'){
+ const tab=page.getByRole('tab',{name,exact:true});
+ await tab.click();
+ await expect(tab).toHaveAttribute('aria-selected','true');
+}
 async function acceptProposal(page:Page){
  await page.getByRole('button',{name:'Review and send proposal',exact:true}).click();const dialog=page.getByRole('dialog'),send=dialog.getByRole('button',{name:'Send proposal with consent',exact:true});
  await expect(send).toBeDisabled();await dialog.getByRole('checkbox').check();await send.click();await expect(dialog).not.toBeVisible();
@@ -22,20 +27,29 @@ async function acceptMilestone(page:Page,title='Design and review queue'){
 
 test('delivery preview records consent, revision, local payment and both completion acknowledgements',async({page},info)=>{
  const requests:string[]=[];page.on('request',request=>{if(new URL(request.url()).pathname.startsWith('/api/v1/')||(new URL(request.url()).hostname==='razorpay.com'||new URL(request.url()).hostname.endsWith('.razorpay.com')))requests.push(request.url());});
- await page.goto('/preview/delivery');await expect(page.getByRole('heading',{name:'Customer approval portal',exact:true})).toBeVisible();await noOverflow(page);
+ await page.goto('/preview/delivery');
+ const engagement=page.getByRole('combobox',{name:'Engagement',exact:true});
+ await expect(engagement.locator('option:checked')).toHaveText('Customer approval portal');
+ const proposalTab=page.getByRole('tab',{name:'Proposal',exact:true});
+ const milestonesTab=page.getByRole('tab',{name:'Milestones',exact:true});
+ await expect(proposalTab).toHaveAttribute('aria-selected','true');
+ await expect(page.getByRole('button',{name:'Review and send proposal',exact:true})).toBeInViewport();
+ await proposalTab.focus();await proposalTab.press('ArrowRight');
+ await expect(milestonesTab).toBeFocused();await expect(milestonesTab).toHaveAttribute('aria-selected','true');
+ await section(page,'Proposal');await noOverflow(page);
  await page.getByRole('button',{name:'Edit proposal',exact:true}).click();const editor=page.getByRole('dialog');await editor.getByRole('button',{name:'Remove milestone 2',exact:true}).click();await editor.getByLabel('Milestone 1 amount (INR)',{exact:true}).fill('25000.25');await editor.getByRole('button',{name:'Save proposal draft',exact:true}).click();await expect(editor).not.toBeVisible();await expect(page.getByRole('heading',{name:'Proposal · revision 2',exact:true})).toBeVisible();
- await acceptProposal(page);await actor(page,'SELLER');await expect(page.getByRole('button',{name:'Request project completion',exact:true})).toBeDisabled();
- await milestone(page).getByRole('button',{name:'Start milestone',exact:true}).click();await submit(page);await actor(page,'BUYER');
+ await acceptProposal(page);await actor(page,'SELLER');await section(page,'Milestones');await expect(page.getByRole('button',{name:'Request project completion',exact:true})).toBeDisabled();
+ await milestone(page).getByRole('button',{name:'Start milestone',exact:true}).click();await submit(page);await actor(page,'BUYER');await section(page,'Milestones');
  await milestone(page).getByRole('button',{name:'Request revision',exact:true}).click();const revision=page.getByRole('dialog');await revision.getByLabel('What needs revision?',{exact:true}).fill('Please add a keyboard focus state to the approval action.');await revision.getByRole('button',{name:'Send revision request',exact:true}).click();await expect(revision).not.toBeVisible();await expect(milestone(page).getByText('Revision requested',{exact:true})).toBeVisible();
- await actor(page,'SELLER');await milestone(page).getByRole('button',{name:'Start milestone',exact:true}).click();await submit(page,'Design and review queue','The requested keyboard focus states are now included and tested.');await actor(page,'BUYER');await acceptMilestone(page);await milestone(page).getByRole('button',{name:'Simulate confirmed payment',exact:true}).click();await expect(milestone(page).getByText('Local sample status; no money moved.',{exact:true})).toBeVisible();
- await actor(page,'SELLER');await page.getByRole('button',{name:'Request project completion',exact:true}).click();await page.getByRole('dialog').getByRole('button',{name:'Request completion',exact:true}).click();await expect(page.getByRole('dialog')).not.toBeVisible();await actor(page,'BUYER');await page.getByRole('button',{name:'Confirm project completion',exact:true}).click();await page.getByRole('dialog').getByRole('button',{name:'Confirm completion',exact:true}).click();await expect(page.getByRole('dialog')).not.toBeVisible();await expect(page.getByText('Final handover is acknowledged by both parties.',{exact:true})).toBeVisible();
+ await actor(page,'SELLER');await section(page,'Milestones');await milestone(page).getByRole('button',{name:'Start milestone',exact:true}).click();await submit(page,'Design and review queue','The requested keyboard focus states are now included and tested.');await actor(page,'BUYER');await section(page,'Milestones');await acceptMilestone(page);await milestone(page).getByRole('button',{name:'Simulate confirmed payment',exact:true}).click();await expect(milestone(page).getByText('Local sample status; no money moved.',{exact:true})).toBeVisible();
+ await actor(page,'SELLER');await section(page,'Milestones');await page.getByRole('button',{name:'Request project completion',exact:true}).click();await page.getByRole('dialog').getByRole('button',{name:'Request completion',exact:true}).click();await expect(page.getByRole('dialog')).not.toBeVisible();await actor(page,'BUYER');await section(page,'Milestones');await page.getByRole('button',{name:'Confirm project completion',exact:true}).click();await page.getByRole('dialog').getByRole('button',{name:'Confirm completion',exact:true}).click();await expect(page.getByRole('dialog')).not.toBeVisible();await expect(page.getByText('Final handover is acknowledged by both parties.',{exact:true})).toBeVisible();
  await noOverflow(page);await page.screenshot({path:info.outputPath('delivery-completed.png'),fullPage:true});expect(requests).toEqual([]);await expect(page.locator('script[src*="checkout.razorpay.com"]')).toHaveCount(0);
 });
 
 test('a recorded dispute visibly pauses actions and does not imply a refund',async({page})=>{
- await page.goto('/preview/delivery');await acceptProposal(page);await actor(page,'SELLER');await milestone(page).getByRole('button',{name:'Start milestone',exact:true}).click();await submit(page);await actor(page,'BUYER');await acceptMilestone(page);
- await milestone(page).getByRole('button',{name:'Simulate confirmed payment',exact:true}).click();await page.getByRole('button',{name:'Raise a dispute',exact:true}).click();const dialog=page.getByRole('dialog');await dialog.getByLabel('Describe the project concern',{exact:true}).fill('The agreed handover documentation needs clarification before closing the project.');await dialog.getByRole('button',{name:'Record dispute',exact:true}).click();await expect(dialog).not.toBeVisible();
- await expect(page.getByText('An open dispute pauses checkout and completion. An administrator must record a resolution; opening a dispute does not issue a refund.',{exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Simulate confirmed payment',exact:true})).toHaveCount(0);await actor(page,'SELLER');await expect(page.getByRole('button',{name:'Request project completion',exact:true})).toHaveCount(0);await noOverflow(page);
+ await page.goto('/preview/delivery');await acceptProposal(page);await actor(page,'SELLER');await section(page,'Milestones');await milestone(page).getByRole('button',{name:'Start milestone',exact:true}).click();await submit(page);await actor(page,'BUYER');await section(page,'Milestones');await acceptMilestone(page);
+ await milestone(page).getByRole('button',{name:'Simulate confirmed payment',exact:true}).click();await section(page,'Activity');await page.getByRole('button',{name:'Raise a dispute',exact:true}).click();const dialog=page.getByRole('dialog');await dialog.getByLabel('Describe the project concern',{exact:true}).fill('The agreed handover documentation needs clarification before closing the project.');await dialog.getByRole('button',{name:'Record dispute',exact:true}).click();await expect(dialog).not.toBeVisible();
+ await expect(page.getByText('An open dispute pauses checkout and completion. An administrator must record a resolution. Opening a dispute does not issue a refund.',{exact:true})).toBeVisible();await section(page,'Milestones');await expect(page.getByRole('button',{name:'Simulate confirmed payment',exact:true})).toHaveCount(0);await actor(page,'SELLER');await section(page,'Milestones');await expect(page.getByRole('button',{name:'Request project completion',exact:true})).toHaveCount(0);await noOverflow(page);
 });
 
 test('proposal forms reflow, enforce exact INR precision and restore keyboard focus',async({page})=>{

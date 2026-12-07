@@ -14,10 +14,10 @@ function routine(file,name,context){
  return Function('context','with(context){return ('+body+');}')(context);
 }
 function fixture(outcome){
- const state={closed:0,changed:0,selection:0};
+ const state={closed:0,changed:0,selection:0,sections:[]};
  const context={detail:{id:'record-1',requests:[{id:'request-1'}],milestones:[{id:'milestone-1'}]},purchase:{id:'purchase-1'},preview:{},selected:'record-1',base:'/engagements/record-1',dialog:'submit:request-1',
   change:async()=>{state.changed++;if(outcome==='error')throw Error('Write accepted, refresh unavailable.');return outcome==='cancel'?false:{id:'acknowledged-1'};},
-  close:()=>state.closed++,setDialog:()=>state.closed++,setSelected:()=>state.selection++,setFileError:()=>{},
+  close:()=>state.closed++,setDialog:()=>state.closed++,setSelected:()=>state.selection++,setSection:value=>state.sections.push(value),setFileError:()=>{},
   validateHostingUpload:()=>{},uploadFile:{current:null},templateMinor:()=>150000,careLabel:value=>value,
   actionAvailable:()=>true,pendingRequests:{current:[]},setPendingRequestRows:()=>{},crypto:{randomUUID:()=> 'stable-request-key'},
  };
@@ -34,6 +34,9 @@ for(const[file,name,args,closes]of cases)test(`${file} ${name} preserves cancell
  const cancelled=fixture('cancel');assert.equal(await routine(file,name,cancelled.context)(...args),false);assert.equal(cancelled.state.changed,1);assert.equal(cancelled.state.closed,0);assert.equal(cancelled.state.selection,0);
  const failed=fixture('error');await assert.rejects(routine(file,name,failed.context)(...args),/refresh unavailable/);assert.equal(failed.state.closed,0);
  const confirmed=fixture('confirmed');const result=await routine(file,name,confirmed.context)(...args);assert.notEqual(result,false);assert.notEqual(result,undefined);assert.equal(confirmed.state.changed,1);assert.equal(confirmed.state.closed,closes?1:0);
+ assert.deepEqual(cancelled.state.sections,[]);
+ assert.deepEqual(failed.state.sections,[]);
+ assert.deepEqual(confirmed.state.sections,file==='delivery-workspace.tsx'&&name==='saveSource'?['proposal']:[]);
 });
 
 for(const[file,name,args]of cases.filter(([,name])=>!['create','upload','saveSource'].includes(name)))test(`${file} ${name} cannot acknowledge a missing record`,async()=>{

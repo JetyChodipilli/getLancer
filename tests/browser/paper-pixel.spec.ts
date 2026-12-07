@@ -269,6 +269,7 @@ test('@cross-browser workspace dropdowns keep grouped tools and team work reacha
   await appMenu.click();
   await expect(page.getByRole('menu')).toBeVisible();
   await page.keyboard.press('Escape');
+  await expect(appMenu).toBeFocused();
   const areas = page.getByRole('navigation', {name: 'Workspace navigation', exact: true});
   await expect(areas.getByRole('button')).toHaveText(['Work', 'Clients', 'Trust', 'Teams']);
   await expect(areas.getByRole('button', {name: 'Work'})).toHaveAttribute('aria-current', 'page');

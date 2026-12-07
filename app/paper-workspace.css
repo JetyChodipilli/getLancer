@@ -480,6 +480,16 @@ body .studio-shell.paper-studio .showcase-status-tabs [role=tab]:is(:hover, [dat
   margin-block: 12px;
 }
 .workspace-section-issue p { flex: 1 1 250px; margin: 0; }
+.control-center-tool > .button,
+.control-center-account-search > .button {
+  justify-self: start;
+}
+@media (min-width: 641px) {
+  .control-center-account-search {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+  }
+}
 body .studio-shell.paper-studio [data-slot=tabs-list] { max-width: 100%; scrollbar-width: thin; }
 body .studio-shell.paper-studio [data-slot=tabs-content] { min-width: 0; }
 
@@ -648,7 +658,7 @@ body .workspace-dialog.showcase-draft-dialog {
   display:grid;gap:12px;min-height:0;overflow:auto;padding:5px;margin:0;
   overscroll-behavior:contain;scroll-padding-block:8px;
 }
-.form-scroll-buttons{display:flex;gap:4px;flex:none}
+.form-scroll-buttons{display:flex;gap:8px;flex:none}
 .form-scroll-buttons .iconbutton{width:44px;height:44px}
 .form-scroll-buttons .iconbutton[aria-disabled=true]{opacity:.5;cursor:default}
 .template-create-dialog .form-scroll-buttons{margin-inline-end:auto}

@@ -6,13 +6,13 @@ import { cn } from '@/lib/utils';
 
 type Section = 'personal' | 'clients' | 'trust-directory' | 'trust' | 'teams' | 'business' | 'delivery' | 'templates' | 'maintenance' | 'hosting' | 'components' | 'college' | 'slots' | 'labs' | 'operations';
 export function WorkspaceFrame({ children, title, description, section, preview = false, actions, className }: {
-  children: ReactNode; title: string; description: string; section: Section;
+  children: ReactNode; title: string; description?: string; section: Section;
   preview?: boolean; actions?: ReactNode; className?: string;
 }) {
   const home = preview ? '/preview/workspace' : '/workspace';
   return <main id="main" className={cn('studio-shell paper-studio', className)} data-workspace={section}>
     <div className="studio-body">
-      <header className="studio-page-head"><div><nav className="studio-breadcrumb" aria-label="Breadcrumb"><Link prefetch={false} href={home}>Workspace</Link><span aria-hidden="true">/</span><span aria-current="page">{section === 'personal' ? 'Personal' : title}</span></nav><h1>{title}</h1><p className="studio-description">{description}</p></div>{actions && <div className="studio-head-actions">{actions}</div>}</header>
+      <header className="studio-page-head"><div><nav className="studio-breadcrumb" aria-label="Breadcrumb"><Link prefetch={false} href={home}>Workspace</Link><span aria-hidden="true">/</span><span aria-current="page">{section === 'personal' ? 'Personal' : title}</span></nav><h1>{title}</h1>{description&&<p className="studio-description">{description}</p>}</div>{actions && <div className="studio-head-actions">{actions}</div>}</header>
       {children}
     </div>
   </main>;

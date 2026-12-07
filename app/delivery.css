@@ -59,3 +59,245 @@
 .delivery-milestone-editor{padding:20px;gap:16px}
 .delivery-milestone-editor legend{font-size:14px;line-height:21px}
 @media(max-width:640px){.delivery-list-head{padding:16px}.delivery-list-item{padding:16px}.delivery-section{padding:20px}.delivery-section-head h2{font-size:20px;line-height:28px}.delivery-actions>.button{flex:1}.delivery-page input,.delivery-page select,.delivery-page textarea,.delivery-dialog input,.delivery-dialog select,.delivery-dialog textarea{font-size:16px}.delivery-dialog [data-slot=dialog-title]{font-size:22px;line-height:30px}.delivery-milestone-heading>.delivery-badge{margin-left:44px}.delivery-milestone-editor{padding:16px}.delivery-form>fieldset{gap:18px}.delivery-milestone-facts{padding:14px}.delivery-payment-record{padding:12px 14px}}
+
+.delivery-workspace .delivery-engagement-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  margin-block-end: 20px;
+  min-width: 0;
+}
+
+.delivery-workspace .delivery-engagement-field {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.delivery-workspace .delivery-engagement-field select {
+  width: clamp(16rem, 34vw, 23rem);
+  min-width: 0;
+  font-weight: 400;
+  text-overflow: ellipsis;
+}
+
+.delivery-workspace .delivery-engagement-bar .delivery-badge {
+  align-self: center;
+}
+
+.delivery-workspace .delivery-engagement-bar > [aria-busy]:empty {
+  display: none;
+}
+
+.delivery-workspace .delivery-engagement-context {
+  flex: 1 1 10rem;
+  margin: 0;
+  color: var(--studio-muted);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+body .studio-shell.paper-studio.delivery-workspace .delivery-tabset {
+  gap: 20px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.delivery-workspace .delivery-tab-panel[data-state="active"] {
+  display: grid;
+  min-width: 0;
+  gap: 20px;
+}
+
+.delivery-workspace .delivery-section-tabs[data-slot="tabs-list"] {
+  justify-content: flex-start;
+  width: 100%;
+  height: auto;
+  gap: 12px;
+  padding: 0;
+  border-bottom: 1px solid var(--studio-line);
+  border-radius: 0;
+  background: transparent;
+}
+
+.delivery-workspace .delivery-section-tabs [role="tab"] {
+  flex: 0 1 auto;
+  min-width: 44px;
+  min-height: 44px;
+  height: auto;
+  padding: 10px 16px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--studio-muted);
+  white-space: normal;
+}
+
+.delivery-workspace .delivery-section-tabs [role="tab"]::after {
+  content: none;
+}
+
+.delivery-workspace .delivery-section-tabs [role="tab"]:is(:hover, [data-state="active"]) {
+  color: var(--paper-action);
+}
+
+.delivery-workspace .delivery-section-tabs [role="tab"][data-state="active"] {
+  border-bottom-color: currentColor;
+  font-weight: 600;
+}
+
+.delivery-workspace .delivery-proposal-layout {
+  display: grid;
+  grid-template-areas: "copy summary";
+  grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr);
+  align-items: start;
+  gap: clamp(24px, 3vw, 42px);
+  min-width: 0;
+}
+
+.delivery-workspace .delivery-proposal-copy {
+  grid-area: copy;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.delivery-workspace .delivery-proposal-copy h2 {
+  margin: 0;
+  font-size: clamp(1.375rem, 2vw, 1.75rem);
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -0.025em;
+}
+
+.delivery-workspace .delivery-proposal-copy h3 {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+.delivery-workspace .delivery-proposal-copy .delivery-prose {
+  margin-top: 8px;
+  color: var(--studio-muted);
+  font-size: 1rem;
+  line-height: 1.55;
+}
+
+.delivery-workspace .delivery-proposal-copy .delivery-proposal-milestones {
+  margin-block: 12px 0;
+}
+
+.delivery-workspace .delivery-proposal-milestones > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px 20px;
+  padding-block: 14px;
+}
+
+.delivery-workspace .delivery-proposal-milestones > li > strong {
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.delivery-workspace .delivery-proposal-summary {
+  grid-area: summary;
+  min-width: 0;
+  padding: clamp(18px, 2vw, 26px);
+  border: 1px solid var(--studio-line);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--paper-soft) 45%, var(--paper-surface));
+  overflow-wrap: anywhere;
+}
+
+.delivery-workspace .delivery-proposal-summary .delivery-proposal-total {
+  display: grid;
+  justify-content: start;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: 1.125rem;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.delivery-workspace .delivery-proposal-summary .delivery-proposal-total strong {
+  font-size: clamp(1.75rem, 3vw, 2.5rem);
+  font-weight: 650;
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+}
+
+.delivery-workspace .delivery-proposal-summary > .delivery-small {
+  margin: 12px 0 0;
+}
+
+.delivery-workspace .delivery-proposal-actions {
+  display: grid;
+  gap: 10px;
+  margin-block-start: 20px;
+}
+
+.delivery-workspace .delivery-proposal-actions:empty {
+  display: none;
+}
+
+body .studio-shell.paper-studio.delivery-workspace .delivery-proposal-actions .button.primary {
+  border-color: var(--paper-action);
+  background: var(--paper-action);
+  color: var(--paper-on-dark);
+}
+
+body .studio-shell.paper-studio.delivery-workspace .delivery-proposal-actions .button.primary:hover:not(:disabled) {
+  border-color: var(--paper-action-hover);
+  background: var(--paper-action-hover);
+}
+
+@media (max-width: 640px) {
+  body .studio-shell.paper-studio.delivery-workspace .studio-page-head {
+    gap: 10px;
+    padding-bottom: 16px;
+  }
+
+  .delivery-workspace .delivery-engagement-bar {
+    gap: 8px 12px;
+    margin-block-end: 16px;
+  }
+
+  .delivery-workspace .studio-head-actions,
+  .delivery-workspace .studio-head-actions > .button {
+    width: auto;
+  }
+
+  .delivery-workspace .delivery-engagement-field {
+    display: grid;
+    flex-basis: 100%;
+    gap: 8px;
+  }
+
+  .delivery-workspace .delivery-engagement-field select {
+    width: 100%;
+  }
+
+  .delivery-workspace .delivery-section-tabs[data-slot="tabs-list"] {
+    gap: 4px;
+  }
+
+  .delivery-workspace .delivery-section-tabs [role="tab"] {
+    flex: 1 1 0;
+    padding-inline: 4px;
+  }
+
+  .delivery-workspace .delivery-proposal-layout {
+    grid-template-areas: "summary" "copy";
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

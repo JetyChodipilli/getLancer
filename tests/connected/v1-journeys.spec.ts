@@ -251,7 +251,8 @@ test('E2E-02 publishes a new draft with a real screenshot, live URL, review and 
   await mutation(admin.page,'/admin/products/'+created.id+'/approve',()=>review.getByRole('button',{name:'Approve',exact:true}).click());
   await expect(review).not.toBeVisible();
   // Approval activates automatically when free capacity exists. Also exercise the explicit owner action.
-  await workspace(page,'showcases');await expect(card(page,title)).toContainText('Approved · Active');
+  await workspace(page,'showcases');
+  await expect(card(page,title).getByText('Published',{exact:true})).toBeVisible();
   await mutation(page,'/developer/products/'+created.id+'/archive',()=>card(page,title).getByRole('button',{name:'Archive',exact:true}).click(),204);
   await expect(page.getByRole('tab',{name:'Active (0)',exact:true})).toBeVisible();
   await page.getByRole('tab',{name:'Archived',exact:true}).click();
@@ -304,7 +305,8 @@ test('E2E-03 blocks the fourth active showcase with SLOT_LIMIT_REACHED and reuse
   await page.getByRole('tab',{name:'Drafts & review',exact:true}).click();
   await mutation(page,'/developer/products/'+fourth.id+'/activate',()=>card(page,fourth.title).getByRole('button',{name:'Activate',exact:true}).click(),204);
   await page.getByRole('tab',{name:'Active (3)',exact:true}).click();
-  await expect(card(page,fourth.title)).toContainText('Approved · Active');await expect(card(page,first.title)).toHaveCount(0);
+  await expect(card(page,fourth.title).getByText('Published',{exact:true})).toBeVisible();
+  await expect(card(page,first.title)).toHaveCount(0);
   await page.reload();await expect(page.getByRole('tab',{name:'Active (3)',exact:true})).toHaveAttribute('aria-selected','true');
   await search(visitor.page,first.title);await expect(visitor.page.getByLabel('Project demos',{exact:true}).locator('article')).toHaveCount(0);
   await search(visitor.page,fourth.title);await expect(visitor.page.getByLabel('Project demos',{exact:true}).getByRole('heading',{name:fourth.title,exact:true})).toBeVisible();

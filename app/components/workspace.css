@@ -233,10 +233,16 @@ body .studio-shell .next-action p { margin-top: 4px; color: var(--studio-muted);
 .team-field-label small { color: var(--studio-muted); font-size: 12px; line-height: 18px; font-weight: 400; }
 .team-field-hint { color: var(--studio-muted); font-size: 12px; line-height: 19px; font-weight: 400; }
 .team-field > .team-error, body .studio-shell .team-field > .team-error { margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: #b42318; font-size: 12px; line-height: 19px; font-weight: 400; }
-.team-form fieldset > .team-form-actions { display: flex; flex-direction: row; align-items: center; flex-wrap: wrap; gap: 12px; padding-top: 20px; margin-top: 4px; border-top: 1px solid var(--studio-line); }
+.team-form .team-form-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.team-form fieldset > .team-form-actions { flex-direction: row; padding-top: 20px; margin-top: 4px; border-top: 1px solid var(--studio-line); }
 .team-form-actions > .team-error { flex-basis: 100%; }
 .team-form-status { color: var(--studio-muted); font-size: 12px; line-height: 20px; }
-.team-form-status:empty { display: none; }
+.team-form-actions .team-form-status:empty { position: absolute; width: 1px; height: 1px; min-height: 0; overflow: hidden; }
+
+.business-dialog .team-form > fieldset:has(> .business-form-grid) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.business-dialog .team-form > fieldset:has(> .business-form-grid) > .business-checks { margin: 0; }
+.template-create-dialog .team-form .team-form-actions > .button { width: auto; margin-inline-start: auto; }
+.template-create-dialog .team-form .form-scroll-buttons .iconbutton { width: 44px; }
 body .studio-shell .profile-editor { max-width: 880px; }
 .studio-shell .profile-editor > h2 { padding-bottom: 20px; border-bottom: 1px solid var(--studio-line); }
 .studio-shell .profile-fields { min-width: 0; margin: 0; padding: 20px 0 24px; border: 0; border-bottom: 1px solid var(--studio-line); }
@@ -475,7 +481,7 @@ body .studio-shell .control-center [data-slot=tabs-list] {
   max-width: 100%;
   width: fit-content;
   justify-content: flex-start;
-  gap: 6px;
+  gap: 8px;
   padding: 4px 4px 6px;
 }
 .control-center-tabs, .control-center-subtabs { min-width: 0; gap: 16px; }
