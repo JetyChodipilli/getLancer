@@ -12,6 +12,11 @@
 .business-list-heading>span{font-size:12px;font-variant-numeric:tabular-nums}
 .business-brief-item{border:0;border-bottom:1px solid var(--studio-line);border-radius:0;margin:0;padding:18px 16px;gap:8px;transition:background 160ms}
 .business-brief-item:last-child{border-bottom:0}
+@media (width > 900px) {
+  .business-request-list .business-brief-item + .business-brief-item {
+    margin-block-start: 8px;
+  }
+}
 .business-brief-item strong{font-size:14px;line-height:21px;letter-spacing:-.01em}
 .business-brief-item>span:last-child{font-size:12px;line-height:19px}
 .business-brief-item:hover{background:var(--studio-hover)}

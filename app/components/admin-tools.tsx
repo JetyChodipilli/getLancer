@@ -576,7 +576,7 @@ export default function AdminTools({
       <section id="admin-accounts" className="control-center-tool">
        <h3>Account enforcement</h3>
        <button type="button" className="button" onClick={()=>{setModeration('teams');setSection('moderation');}}>Open team moderation</button>
-       <form className="form control-center-form" onSubmit={e=>{e.preventDefault();void findAccounts(String(new FormData(e.currentTarget).get('q')));}}>
+       <form className="form control-center-form control-center-account-search" onSubmit={e=>{e.preventDefault();void findAccounts(String(new FormData(e.currentTarget).get('q')));}}>
         <label className="showcase-field">Find by email<input name="q" type="email" disabled={blocked||searching} required/></label>
         <button className="button" disabled={blocked||searching}>Find account</button>
        </form>

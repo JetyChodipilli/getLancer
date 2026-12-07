@@ -88,11 +88,12 @@ const teamWorkspace=(index=0)=>({team:teams[index],myRole:'OWNER',members:[],inv
 test('embedded team moderation denial invalidates a pending successful parent reload',async({page})=>{
  await mount(page,'team');await respond(page,'/api/v1/me',{id:A,roles:['ADMIN']});await respond(page,'/api/v1/me/teams',teamIndex);await respond(page,'/api/v1/teams/first/workspace',teamWorkspace());
  await page.addStyleTag({path:'app/components/teams.css'});
+ await page.addStyleTag({path:'app/workspace/teams/team-workspace.css'});
  const summary=page.getByText('Teams and studios',{exact:true});
  const detailGap=async()=>{
   const panel=(await page.locator('.team-moderation').boundingBox())!;
-  const detail=(await page.locator('.team-context').boundingBox())!;
-  return detail.y-panel.y-panel.height;
+  const detail=(await page.locator('.studio-tabset').boundingBox())!;
+  return panel.y-detail.y-detail.height;
  };
  expect(await detailGap()).toBeGreaterThanOrEqual(16);
  await summary.focus();await summary.press('Enter');

@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile,mkdtemp,cp,writeFile,rm,symlink,mkdir,lstat,open,rename} from 'node:fs/promises';
 import {spawnSync} from 'node:child_process';
-import {connect} from 'node:net';
+import {connect,createServer,Server} from 'node:net';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
@@ -14,6 +14,27 @@ const sourceSha256=sha(await readFile(join(base,'runtime.py')));
 const itemFor=id=>catalogue.items.find(item=>item.id===id);
 const fields=(runtime,id,input)=>({runId:runtime.runId,scenarioId:id,operationId:'execute',...input});
 function rawRequest(runtime,text){return new Promise((done,reject)=>{const socket=connect(runtime.port,'127.0.0.1'),chunks=[];socket.setTimeout(2500);socket.on('connect',()=>socket.write(text));socket.on('data',chunk=>chunks.push(chunk));socket.on('error',reject);socket.on('timeout',()=>socket.destroy(Error('Raw deadline exceeded')));socket.on('close',()=>done(Buffer.concat(chunks).toString()));});}
+
+test('runtime startup recovers when an automatically selected port is taken',async t=>{
+ const listener=createServer();
+ await new Promise((resolve,reject)=>listener.once('error',reject).listen(0,'127.0.0.1',resolve));
+ t.after(()=>new Promise(resolve=>listener.close(resolve)));
+ const {port:occupiedPort}=listener.address();
+ const address=Server.prototype.address;
+ let replaceFirstPort=true;
+ // Simulate another listener claiming the candidate between reservation and runtime startup.
+ t.mock.method(Server.prototype,'address',function(){
+  const bound=address.call(this);
+  if(!bound||this===listener||!replaceFirstPort)return bound;
+  replaceFirstPort=false;
+  return {...bound,port:occupiedPort};
+ });
+
+ const runtime=await startRuntime();
+ t.after(()=>runtime.close());
+ assert.equal(replaceFirstPort,false);
+ assert.notEqual(runtime.port,occupiedPort);
+});
 
 test('pinned sentiment oracle treats inherited names as unknown tokens and preserves known weights and ties',async()=>{
  const item=itemFor('sentiment-inference'),contract=catalogue.contracts[item.id],assets=catalogue.assets[item.id];

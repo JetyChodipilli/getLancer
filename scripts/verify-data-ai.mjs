@@ -51,11 +51,52 @@ export function validateRecording(recording,item,sourceSha256,contract){
  assert.notEqual(recording.runs[0].inputSha256,recording.runs[1].inputSha256);assert.notEqual(recording.runs[0].resultSha256,recording.runs[1].resultSha256,'Changed input has no measured effect');assert(Buffer.byteLength(canonical(recording))<=16384);return recording;
 }
 export async function freePort(){const server=createServer();await new Promise((r,j)=>server.once('error',j).listen(0,'127.0.0.1',r));const port=server.address().port;await new Promise(r=>server.close(r));return port;}
+async function portInUse(port){
+ const listener=createServer();
+ try{
+  await new Promise((resolve,reject)=>listener.once('error',reject).listen(port,'127.0.0.1',resolve));
+ }catch(error){
+  return error.code==='EADDRINUSE';
+ }
+ await new Promise(resolve=>listener.close(resolve));
+ return false;
+}
 export async function startRuntime(options={}){
  const pythonRuntime=options.pythonRuntime??resolvePythonRuntime(options.python===undefined?{}:{env:{...process.env,PYTHON:options.python}});
- const port=options.port??await freePort(),runId=options.runId??randomUUID();let stderr='';
- const child=spawn(pythonRuntime.command,[...pythonRuntime.prefixArgs,'-I',options.source??join(base,'runtime.py')],{cwd:root,env:{...process.env,LAB_RUN_ID:runId,LAB_PORT:String(port),...options.env},stdio:['ignore','pipe','pipe']});child.stdout.on('data',()=>{});child.stderr.on('data',chunk=>{stderr+=chunk;if(stderr.length>4096)child.kill();});
- await new Promise((ready,reject)=>{const timer=setTimeout(()=>{child.kill();reject(Error('Runtime readiness timed out'));},5000);child.once('error',error=>{clearTimeout(timer);reject(error);});child.once('exit',code=>{clearTimeout(timer);reject(Error('Runtime rejected startup: '+code+' '+stderr));});const onData=()=>{if(stderr.includes('"status": "READY"')){clearTimeout(timer);child.stderr.off('data',onData);ready();}};child.stderr.on('data',onData);});
+ const runId=options.runId??randomUUID();
+ const automaticPort=options.port==null&&options.env?.LAB_PORT===undefined;
+ for(let attempt=1;;attempt++){
+  const port=options.port??await freePort();
+  try{
+   return await launchRuntime(pythonRuntime,{...options,port,runId});
+  }catch(error){
+   // Between releasing the reservation and Python binding it, another process can take the port.
+   if(!automaticPort||attempt===3||error.code!=='LAB_STARTUP_REJECTED'||!await portInUse(port))throw error;
+  }
+ }
+}
+async function launchRuntime(pythonRuntime,{source,env,port,runId}){
+ let stderr='';
+ const child=spawn(pythonRuntime.command,[...pythonRuntime.prefixArgs,'-I',source??join(base,'runtime.py')],{cwd:root,env:{...process.env,LAB_RUN_ID:runId,LAB_PORT:String(port),...env},stdio:['ignore','pipe','pipe']});
+ child.stdout.on('data',()=>{});
+ child.stderr.on('data',chunk=>{stderr+=chunk;if(stderr.length>4096)child.kill();});
+ await new Promise((ready,reject)=>{
+  const timer=setTimeout(()=>{child.kill();reject(Error('Runtime readiness timed out'));},5000);
+  child.once('error',error=>{clearTimeout(timer);reject(error);});
+  child.once('close',code=>{
+   clearTimeout(timer);
+   const error=Error('Runtime rejected startup: '+code+' '+stderr);
+   if(code===1&&stderr.trim()==='Local configuration or pinned assets rejected.')error.code='LAB_STARTUP_REJECTED';
+   reject(error);
+  });
+  const onData=()=>{
+   if(!stderr.includes('"status": "READY"'))return;
+   clearTimeout(timer);
+   child.stderr.off('data',onData);
+   ready();
+  };
+  child.stderr.on('data',onData);
+ });
  return {port,runId,child,get stderr(){return stderr;},async close(){if(child.exitCode===null&&!child.killed){child.kill('SIGTERM');await new Promise(resolve=>child.once('exit',resolve));}}};
 }
 export function send(runtime,fields,options={}){

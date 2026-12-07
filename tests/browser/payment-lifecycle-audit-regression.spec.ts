@@ -1,6 +1,8 @@
 import {test,expect,type Page,type Route} from '@playwright/test';
 import {createDeliveryPreview,type EngagementDetail,type PaymentSummary} from '../../lib/delivery';
 
+const picker=(page:Page)=>page.getByRole('combobox',{name:'Engagement',exact:true});
+
 // Controlled HTTP/SDK timing only. These checks do not prove provider readiness.
 async function workspace(page:Page,buyer=false){
  const sample=createDeliveryPreview(),first=sample.detail(sample.list()[0].id);first.id='10000000-0000-4000-8000-000000000001';
@@ -22,7 +24,10 @@ async function workspace(page:Page,buyer=false){
   if(record&&method==='POST'){if(commitSend)record.proposals[0].status='SENT';if(writeStatus)return failure(writeStatus,'Check the submitted delivery fields.');if(denyReads)return route.fulfill({json:{ok:true}});if(path.endsWith('/proposals'))record.proposals[0].revision++;return route.fulfill({json:{ok:true}});}
   return failure(404,'Unexpected controlled request.');
  });
- await page.goto('/workspace/delivery');await expect(page.getByRole('heading',{name:first.title,exact:true})).toBeVisible();
+ await page.goto('/workspace/delivery');await expect(picker(page)).toHaveValue(first.id);
+ const proposalTab=page.getByRole('tab',{name:'Proposal',exact:true});
+ await expect(proposalTab).toHaveAttribute('aria-selected','true');
+ if(buyer)await page.getByRole('tab',{name:'Milestones',exact:true}).click();
  return {records,payments,keys,failWrite:(status:number)=>{writeStatus=status;},commitSend:()=>{commitSend=true;writeStatus=503;},denyRefresh:()=>{denyReads=true;},failOrder:(status:number)=>{orderStatus=status;},allowOrder:()=>{orderStatus=0;},holdVerification:()=>{holdVerify=true;},verifyCalls:()=>verifyCalls,hasVerify:()=>!!verify,releaseVerify:async()=>{if(verify)await verify.fulfill({json:{status:'CAPTURED'}});verify=undefined;}};
 }
 type Gateway={closed:boolean;options:{handler:(result:Record<string,string>)=>Promise<void>;modal:{ondismiss:()=>void}}};
@@ -39,13 +44,13 @@ test('an uncertain send response refreshes its committed state and closes the ob
  await expect(dialog).not.toBeVisible();await expect(page.getByRole('button',{name:'Withdraw proposal',exact:true})).toBeVisible();await expect(page.getByRole('alert')).toContainText('Check the submitted delivery fields.');await expect(page.getByText('Proposal send recorded.',{exact:true})).toHaveCount(0);
 });
 test('saved delivery with denied refresh clears private forms and never announces success',async({page})=>{
- const fixture=await workspace(page);await page.getByRole('button',{name:'Edit proposal',exact:true}).click();fixture.denyRefresh();await page.getByRole('dialog').getByRole('button',{name:'Save proposal draft',exact:true}).click();await expect(page.getByRole('dialog')).not.toBeVisible();await expect(page.getByRole('alert')).toContainText('saved, but the workspace could not be refreshed');await expect(page.getByRole('heading',{name:'Customer approval portal',exact:true})).toHaveCount(0);await expect(page.getByText('Proposal draft saved.',{exact:true})).toHaveCount(0);
+ const fixture=await workspace(page);await page.getByRole('button',{name:'Edit proposal',exact:true}).click();fixture.denyRefresh();await page.getByRole('dialog').getByRole('button',{name:'Save proposal draft',exact:true}).click();await expect(page.getByRole('dialog')).not.toBeVisible();await expect(page.getByRole('alert')).toContainText('saved, but the workspace could not be refreshed');await expect(picker(page)).toHaveCount(0);await expect(page.getByRole('button',{name:'Edit proposal',exact:true})).toHaveCount(0);await expect(page.getByText('Proposal draft saved.',{exact:true})).toHaveCount(0);
 });
 test('dismissed checkout callbacks cannot verify or select the previous delivery',async({page})=>{
- const fixture=await workspace(page,true);await page.getByRole('button',{name:'Pay with Razorpay',exact:true}).click();await gatewayEvent(page,'dismiss');await expect(page.getByRole('navigation',{name:'Engagements',exact:true}).getByRole('button').filter({hasText:'Other private delivery'})).toBeEnabled();await page.getByRole('navigation',{name:'Engagements',exact:true}).getByRole('button').filter({hasText:'Other private delivery'}).click();await expect(page.getByRole('heading',{name:'Other private delivery',exact:true})).toBeVisible();await gatewayEvent(page,'verify');await expect(page.getByRole('heading',{name:'Other private delivery',exact:true})).toBeVisible();expect(fixture.verifyCalls()).toBe(0);
+ const fixture=await workspace(page,true);await page.getByRole('button',{name:'Pay with Razorpay',exact:true}).click();await gatewayEvent(page,'dismiss');await expect(picker(page)).toBeEnabled();await picker(page).selectOption(fixture.records[1].id);await expect(page.getByRole('tab',{name:'Proposal',exact:true})).toHaveAttribute('aria-selected','true');await expect(picker(page).locator('option:checked')).toHaveText('Other private delivery');await gatewayEvent(page,'verify');await expect(picker(page)).toHaveValue(fixture.records[1].id);expect(fixture.verifyCalls()).toBe(0);
 });
 test('checkout dismissal during verification keeps controls blocked until server refresh',async({page})=>{
- const fixture=await workspace(page,true);fixture.holdVerification();await page.getByRole('button',{name:'Pay with Razorpay',exact:true}).click();await gatewayEvent(page,'verify');await expect.poll(fixture.hasVerify).toBe(true);await gatewayEvent(page,'dismiss');await expect(page.getByRole('navigation',{name:'Engagements',exact:true}).getByRole('button').first()).toBeDisabled();expect(fixture.verifyCalls()).toBe(1);await fixture.releaseVerify();await expect(page.getByText('Provider confirmation received. The payment status below reflects server verification.',{exact:true})).toBeVisible();
+ const fixture=await workspace(page,true);fixture.holdVerification();await page.getByRole('button',{name:'Pay with Razorpay',exact:true}).click();await gatewayEvent(page,'verify');await expect.poll(fixture.hasVerify).toBe(true);await gatewayEvent(page,'dismiss');await expect(picker(page)).toBeDisabled();expect(fixture.verifyCalls()).toBe(1);await fixture.releaseVerify();await expect(page.getByText('Provider confirmation received. The payment status below reflects server verification.',{exact:true})).toBeVisible();
 });
 test('only definitive order rejection enables a fresh-key retry and uncertain orders remain held',async({page})=>{
  const fixture=await workspace(page,true);fixture.failOrder(400);await page.getByRole('button',{name:'Pay with Razorpay',exact:true}).click();await expect(page.getByRole('alert')).toContainText('Provider order needs review.');await expect(page.getByRole('button',{name:'Pay with Razorpay',exact:true})).toBeEnabled();fixture.allowOrder();await page.getByRole('button',{name:'Pay with Razorpay',exact:true}).click();await expect.poll(()=>fixture.keys.length).toBe(2);expect(fixture.keys[0]).not.toBe(fixture.keys[1]);await gatewayEvent(page,'dismiss');fixture.failOrder(503);await page.getByRole('button',{name:'Pay with Razorpay',exact:true}).click();await expect(page.getByRole('alert')).toContainText('Provider order needs review.');await expect(page.getByRole('button',{name:'Resume Razorpay checkout',exact:true})).toBeDisabled();

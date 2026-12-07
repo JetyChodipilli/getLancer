@@ -1,4 +1,5 @@
 import { backendOrigin } from '@/lib/server';
+import './policies.css';
 
 export default async function Page() {
   let contacts: Record<string, string> = {};
@@ -9,7 +10,7 @@ export default async function Page() {
       if (response.ok) contacts = await response.json();
     } catch { /* Unavailable contacts are never replaced with sample addresses. */ }
   }
-  return <main className="wrap prose" id="main">
+  return <main className="wrap policies-page" id="main">
     <span className="eyebrow">Marketplace information</span>
     <h1>Marketplace policies</h1>
     <p>These notices describe the implemented marketplace workflows. Final legal terms, operator details, retention periods and complaint contacts require operator approval before public launch.</p>
