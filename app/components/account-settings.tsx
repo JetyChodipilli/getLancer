@@ -27,33 +27,60 @@ type AccountRequest = typeof api & {
 
 type SettingsProps = {
   email: string;
+  emailVerified?: boolean;
+  builderStatus?: string | null;
   isAdmin?: boolean;
   request?: AccountRequest;
   reload?: () => Promise<boolean>;
+  resendVerification?: () => Promise<boolean>;
+};
+
+const builderAccessCopy:Record<string,{title:string;detail:string}>={
+  PROFILE_PENDING:{
+    title:'Builder profile under review',
+    detail:'Check your builder profile for updates. Publishing opens once the profile is approved.',
+  },
+  SUSPENDED:{
+    title:'Builder publishing is restricted',
+    detail:'Review your profile and moderation notifications for the decision and available next steps.',
+  },
+  CHANGES_REQUESTED:{
+    title:'Builder profile updates requested',
+    detail:'Review the requested changes in your profile before you submit it again.',
+  },
 };
 
 export default function AccountSettings({
   email,
+  emailVerified,
+  builderStatus,
   isAdmin = false,
   request = api,
   reload,
+  resendVerification,
 }: SettingsProps) {
   return (
     <AccountSettingsForIdentity
       key={email + ':' + isAdmin}
       email={email}
+      emailVerified={emailVerified}
+      builderStatus={builderStatus}
       isAdmin={isAdmin}
       request={request}
       reload={reload}
+      resendVerification={resendVerification}
     />
   );
 }
 
 function AccountSettingsForIdentity({
   email,
+  emailVerified,
+  builderStatus,
   isAdmin,
   request = api,
   reload,
+  resendVerification,
 }: SettingsProps) {
   const [notifications, setNotifications] =
     useState<Notification[]>([]);
@@ -205,7 +232,7 @@ function AccountSettingsForIdentity({
   }, [notificationAttempt, request, failed]);
 
   async function exportData() {
-    if (mutation.current) return;
+    if (mutation.current || emailVerified === false || request.isCurrent?.() === false) return;
 
     const run = generation.current;
 
@@ -269,6 +296,25 @@ function AccountSettingsForIdentity({
       if (active.current) {
         setBusy(false);
       }
+    }
+  }
+
+  async function requestVerification() {
+    if (!resendVerification || mutation.current || request.isCurrent?.() === false) return;
+    const run = generation.current;
+    mutation.current = true;
+    setBusy(true);
+    setError('');
+    setMessage('');
+    try {
+      if (await resendVerification() && active.current && run === generation.current && request.isCurrent?.() !== false) {
+        setMessage('Verification email requested. Check your inbox and spam folder.');
+      }
+    } catch (problem) {
+      if (active.current && run === generation.current) failed(problem);
+    } finally {
+      mutation.current = false;
+      if (active.current) setBusy(false);
     }
   }
 
@@ -384,27 +430,35 @@ function AccountSettingsForIdentity({
   }
 
   const context = authorityVersion;
+  const access=emailVerified===false?{
+    title:'Verify your email',
+    detail:'Open the verification link sent to this address before downloading your account data or submitting your builder profile.',
+  }:builderStatus&&Object.hasOwn(builderAccessCopy,builderStatus)?builderAccessCopy[builderStatus]:undefined;
 
   return (
     <section className="stack account-settings">
       <div className="panel account-profile">
         <h2>Account</h2>
 
-        <p className="account-email">{email}</p>
+        <p className="account-email">Signed in as <strong>{email}</strong></p>
 
-        <p>
-          One account lets you explore, request work,
-          and publish approved showcases.
-        </p>
+        {access&&(
+          <section className="account-access-note" aria-labelledby="account-access">
+            <h3 id="account-access">{access.title}</h3>
+            <p>{access.detail}</p>
+            {emailVerified===false&&resendVerification&&<button type="button" className="button" disabled={busy||needsReload} onClick={()=>void requestVerification()}>Send another verification email</button>}
+          </section>
+        )}
 
         <div className="account-actions">
           <button
             className="button"
-            disabled={busy}
+            disabled={busy||emailVerified===false}
             onClick={exportData}
           >
             Download my account data
           </button>
+          <a href="/workspace?tab=profile" className="button">Open profile and photo</a>
         </div>
       </div>
 
@@ -507,6 +561,7 @@ function AccountSettingsForIdentity({
             removed from discovery. Engagement and
             moderation records enter a retention review.
           </p>
+          <p>This request applies to <strong>{email}</strong>.</p>
 
           <form
             className="form"
@@ -516,7 +571,8 @@ function AccountSettingsForIdentity({
               if (
                 confirm !== email ||
                 mutation.current ||
-                needsReload
+                needsReload ||
+                request.isCurrent?.() === false
               ) {
                 return;
               }

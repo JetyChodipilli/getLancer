@@ -99,7 +99,7 @@ body:has(.admin-dashboard) > .site-footer { display: none; }
 .admin-kpis dd { margin: 0; }
 .admin-kpis dd:first-of-type { font-weight: 680; font-size: clamp(24px, 3vw, 38px); line-height: 1.12; letter-spacing: -.035em; }
 .admin-kpis dd.admin-caption { margin-top: 6px; }
-.admin-grid { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.admin-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr); gap: 18px; align-items: start; }
 .admin-panel { padding: 17px 19px; min-width: 0; background: #fff; scroll-margin-top: 18px; }
 .admin-panel h2 { margin: 0; font-size: 20px; font-weight: 650; line-height: 1.25; letter-spacing: -.025em; }
 .admin-panel a { color: var(--admin-accent); }

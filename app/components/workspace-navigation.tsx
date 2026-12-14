@@ -1,14 +1,17 @@
 'use client';
 
 import Link from 'next/link';
+import {useSearchParams} from 'next/navigation';
 import {ArrowRight, ChevronDown, Search, X} from 'lucide-react';
-import {useEffect, useRef, useState, type KeyboardEvent, type PointerEvent} from 'react';
+import {Suspense, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent} from 'react';
+import {flushSync} from 'react-dom';
 import {clientTools, trustTools, type WorkspaceTool, type WorkspaceToolGroup} from '@/lib/workspace-tools';
 import NavIcon, {type NavIconName} from './nav-icon';
 
 type Area = 'work' | 'clients' | 'trust' | 'teams';
 type Menu = Area | 'search';
 type OpenMenu = {id: Menu; via: 'pointer' | 'button'};
+type WorkspaceNavigationProps = {path: string; preview: boolean; operator: boolean};
 
 const areaNames: Record<Area, string> = {work: 'Work', clients: 'Clients', trust: 'Trust', teams: 'Teams'};
 const areaIcons: Record<Area, NavIconName> = {work: 'workspace', clients: 'briefcase', trust: 'shield', teams: 'teams'};
@@ -36,14 +39,29 @@ function workspaceGroups(home: string, preview: boolean, operator: boolean): Rec
   };
 }
 
-export default function WorkspaceNavigation({path, preview, operator}: {path: string; preview: boolean; operator: boolean}) {
+export default function WorkspaceNavigation(props: WorkspaceNavigationProps) {
+  if (props.path !== '/workspace/teams' && props.path !== '/preview/teams') return <WorkspaceMenus {...props}/>;
+  return <Suspense fallback={<WorkspaceMenus {...props}/>}><TeamWorkspaceMenus {...props}/></Suspense>;
+}
+
+function TeamWorkspaceMenus(props: WorkspaceNavigationProps) {
+  return <WorkspaceMenus {...props} tab={useSearchParams()?.get('tab')}/>;
+}
+
+function WorkspaceMenus({path, preview, operator, tab}: WorkspaceNavigationProps & {tab?: string | null}) {
   const prefix = preview ? '/preview' : '/workspace';
   const home = preview ? '/preview/workspace' : prefix;
   const overview: Record<Area, string> = {work: home, clients: prefix + '/areas/clients', trust: prefix + '/areas/trust', teams: prefix + '/teams'};
   const groups = workspaceGroups(home, preview, operator);
   const hrefFor = (route: string) => route.startsWith('/') ? route : prefix + '/' + route;
+  function isCurrentTool(tool: WorkspaceTool) {
+    const [toolPath, search] = hrefFor(tool.route).split('?');
+    return path === toolPath && (!search || search === 'tab=' + tab);
+  }
   const activeArea = areaKeys.find(area => path === overview[area] || groups[area].some(group =>
-    group.tools.some(tool => !tool.route.includes('?') && hrefFor(tool.route) === path))) ?? (path === prefix + '/operations' ? 'trust' : 'work');
+    group.tools.some(isCurrentTool))) ?? (path === prefix + '/operations' ? 'trust' : 'work');
+  const activeTool = groups[activeArea].flatMap(group => group.tools).find(isCurrentTool);
+  const currentOverview = path === overview[activeArea] && !activeTool?.route.includes('?');
 
   const [open, setOpen] = useState<OpenMenu | null>(null);
   const [query, setQuery] = useState('');
@@ -58,8 +76,7 @@ export default function WorkspaceNavigation({path, preview, operator}: {path: st
 
   useEffect(() => {
     if (!open) return;
-    if (open.id === 'search') searchField.current?.focus();
-    else if (focusPanel.current) panel.current?.querySelector('a')?.focus();
+    if (focusPanel.current) panel.current?.querySelector('a')?.focus();
     focusPanel.current = false;
     function dismiss(event: Event) {
       if (event.target instanceof Node && !root.current?.contains(event.target)) setOpen(null);
@@ -80,6 +97,23 @@ export default function WorkspaceNavigation({path, preview, operator}: {path: st
     };
   }, [open]);
 
+  useEffect(() => {
+    if (open?.id !== 'search' || !window.visualViewport || !panel.current) return;
+    const viewport = window.visualViewport;
+    const element = panel.current;
+    function measure() {
+      const available = viewport.height + viewport.offsetTop - element.getBoundingClientRect().top;
+      element.style.setProperty('--studio-search-space', `${Math.max(96, available)}px`);
+    }
+    measure();
+    viewport.addEventListener('resize', measure);
+    viewport.addEventListener('scroll', measure);
+    return () => {
+      viewport.removeEventListener('resize', measure);
+      viewport.removeEventListener('scroll', measure);
+    };
+  }, [open]);
+
   function toggle(id: Menu, button: HTMLButtonElement, focusFirst = false) {
     clearTimeout(timer.current);
     if (open?.id === id && open.via === 'button' && !focusFirst) {
@@ -87,8 +121,17 @@ export default function WorkspaceNavigation({path, preview, operator}: {path: st
       return;
     }
     trigger.current = button;
+    if (id === 'search') {
+      focusPanel.current = false;
+      // Mount the input within the initiating event so mobile browsers can open the keyboard.
+      flushSync(() => {
+        setQuery('');
+        setOpen({id, via: 'button'});
+      });
+      searchField.current?.focus({preventScroll: true});
+      return;
+    }
     focusPanel.current = focusFirst;
-    if (id === 'search') setQuery('');
     setOpen({id, via: 'button'});
   }
 
@@ -128,7 +171,7 @@ export default function WorkspaceNavigation({path, preview, operator}: {path: st
   function toolLink(tool: WorkspaceTool) {
     const href = hrefFor(tool.route);
     return <Link prefetch={false} tabIndex={0} href={href} onClick={() => setOpen(null)}
-      aria-current={path === href ? 'page' : undefined}>
+      aria-current={isCurrentTool(tool) ? 'page' : undefined}>
       <NavIcon name={tool.icon}/><span>{tool.name}</span><ArrowRight size={15} aria-hidden="true"/>
     </Link>;
   }
@@ -138,7 +181,7 @@ export default function WorkspaceNavigation({path, preview, operator}: {path: st
       <div className="studio-panel-inner">
         <div className="studio-panel-heading">
           <h2>{areaNames[area]}</h2>
-          <Link prefetch={false} tabIndex={0} href={overview[area]} aria-current={path === overview[area] ? 'page' : undefined}
+          <Link prefetch={false} tabIndex={0} href={overview[area]} aria-current={activeArea === area && currentOverview ? 'page' : undefined}
             onClick={() => setOpen(null)}>{areaNames[area]} overview <ArrowRight size={16} aria-hidden="true"/></Link>
         </div>
         <div className="studio-menu-groups">{groups[area].filter(group => group.tools.length).map(({group, tools}) =>
@@ -147,35 +190,44 @@ export default function WorkspaceNavigation({path, preview, operator}: {path: st
     </section>;
   }
 
-  const term = query.trim().toLowerCase();
-  const results = areaKeys.flatMap(area => groups[area].flatMap(group => group.tools.filter(tool =>
-    !term ? ['business', 'delivery', 'components', 'teams?tab=recruitment'].includes(tool.route)
-      : [tool.name, tool.description ?? '', group.group, areaNames[area]].some(value => value.toLowerCase().includes(term)))));
+  const terms = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  const results = areaKeys.flatMap(area => groups[area].flatMap(group => group.tools.filter(tool => {
+    if (!terms.length) return ['business', 'delivery', 'components', 'teams?tab=recruitment'].includes(tool.route);
+    const searchable = [tool.name, tool.description, group.group, areaNames[area]].join(' ').toLowerCase();
+    return terms.every(term => searchable.includes(term));
+  })));
 
   return <div ref={root} className="studio-header-controls" data-menu-open={open ? '' : undefined}
     onPointerEnter={keepHoverOpen} onPointerLeave={leave}>
     <nav className="studio-area-tabs" aria-label="Workspace navigation" onPointerEnter={keepHoverOpen}>
       {areaKeys.map(area => <div key={area} className="studio-switch-anchor">
         <button type="button" aria-expanded={open?.id === area} aria-controls={open?.id === area ? 'workspace-menu-' + area : undefined}
-          aria-current={activeArea === area ? (path === overview[area] ? 'page' : 'location') : undefined}
+          aria-current={activeArea === area ? (currentOverview ? 'page' : 'location') : undefined}
+          aria-describedby={activeArea === area && activeTool ? 'workspace-current-tool' : undefined}
           onClick={event => toggle(area, event.currentTarget)} onKeyDown={event => keyDown(event, area)} onPointerEnter={event => hover(event, area)}
           onPointerLeave={() => clearTimeout(timer.current)}>
           <NavIcon name={areaIcons[area]}/><span>{areaNames[area]}</span><ChevronDown className="studio-area-chevron" size={14} aria-hidden="true"/>
         </button>
         {open?.id === area && areaPanel(area)}
       </div>)}
+      {activeTool && <span id="workspace-current-tool" className="studio-current-tool">{activeTool.name}</span>}
     </nav>
     <div className="studio-tools-search" onPointerEnter={leave}>
       <button type="button" aria-label="Find a tool" aria-expanded={open?.id === 'search'} aria-controls={open?.id === 'search' ? 'workspace-menu-search' : undefined}
         onClick={event => toggle('search', event.currentTarget)} onKeyDown={event => keyDown(event, 'search')}>
         <NavIcon name="search"/><span>Find a tool</span>
       </button>
-      {open?.id === 'search' && <section id="workspace-menu-search" className="studio-tool-panel" aria-label="Find a workspace tool">
+      {open?.id === 'search' && <section ref={panel} id="workspace-menu-search" className="studio-tool-panel" aria-label="Find a workspace tool">
         <div className="studio-panel-inner">
-          <div className="studio-panel-heading"><h2>Find a workspace tool</h2></div>
+          <div className="studio-panel-heading"><h2>Find a workspace tool</h2>
+            <button type="button" className="iconbutton" aria-label="Close tool search" onClick={() => {
+              setOpen(null);
+              trigger.current?.focus({preventScroll: true});
+            }}><X size={18} aria-hidden="true"/></button>
+          </div>
           <div className="studio-directory-controls">
             <label className="studio-menu-search-field"><Search size={18} aria-hidden="true"/><span className="sr-only">Search workspace tools</span>
-              <input ref={searchField} type="search" placeholder="Try payments, publishing, or roles" value={query} onChange={event=>setQuery(event.target.value)}/>
+              <input ref={searchField} type="search" autoComplete="off" placeholder="Try payments, publishing, or roles" value={query} onChange={event=>setQuery(event.target.value)}/>
             </label>
             {query && <button type="button" className="button studio-clear-search" onClick={()=>{
               setQuery('');

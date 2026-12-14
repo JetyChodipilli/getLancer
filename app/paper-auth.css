@@ -194,3 +194,22 @@ body .paper-auth.icy-auth .auth-submit:is(:hover,:focus-visible):enabled{backgro
  body .paper-auth .icy-logo{background:#201b35;forced-color-adjust:none}
  body .paper-auth .icy-logo:focus-visible{outline-color:#c8d4ff}
 }
+
+.account-access-note,
+.confirmation-recovery {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--paper-line, #d3dce2);
+  border-radius: 12px;
+}
+.account-access-note { background: var(--paper-soft, #f5f7fb); }
+.account-access-note :is(h3,p),
+.confirmation-recovery :is(h2,p) { margin: 0; }
+.account-access-note .button,
+.confirmation-recovery .button { min-height: 44px; }
+.confirmation-page :is(.success,.error)[tabindex="-1"]:focus {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}

@@ -567,7 +567,9 @@ export default function EducationWorkspace({
 
  return (
   <section
-   style={{marginTop:32}}
+   id="college-releases-reviewed"
+   tabIndex={-1}
+   style={{marginTop:32,scrollMarginTop:'var(--nav-height, 80px)'}}
    aria-label="Education releases"
   >
    <header className="kit-detail-head">

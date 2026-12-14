@@ -214,6 +214,13 @@ function ReviewCard({
 
       <p>{s.summary}</p>
 
+      {release.reviewReason && (
+        <div className="kit-notice">
+          <h3>Decision history</h3>
+          <p>Private review reason: {release.reviewReason}</p>
+        </div>
+      )}
+
       <p>
         Existing contribution: {s.contribution}
       </p>
@@ -316,12 +323,6 @@ function ReviewCard({
           ref={summary}
         >
           {error}
-        </p>
-      )}
-
-      {release.reviewReason && (
-        <p>
-          Private review reason: {release.reviewReason}
         </p>
       )}
 
@@ -471,6 +472,7 @@ export default function EducationReview() {
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(0);
   const [hasMore, setHasMore] = useState(false);
+  const [statusFilter, setStatusFilter] = useState('');
 
   const [session, setSession] = useState<{
     accountId: string | null;
@@ -485,6 +487,7 @@ export default function EducationReview() {
   const mounted = useRef(true);
   const account = useRef<string | null>(null);
   const summary = useRef<HTMLParagraphElement>(null);
+  const statusField = useRef<HTMLSelectElement>(null);
 
   const invalidateReviewQueue = useCallback(() => {
     generation.current++;
@@ -511,6 +514,7 @@ export default function EducationReview() {
     setItems([]);
     setMessage('');
     setHasMore(false);
+    setStatusFilter('');
     setLoading(false);
 
     setError(
@@ -627,8 +631,15 @@ export default function EducationReview() {
     mounted.current &&
     epoch === authority.current;
 
+  const visibleItems = statusFilter
+    ? items.filter(item => item.status === statusFilter)
+    : items;
+
   return (
     <>
+      <Link className="kit-back" href="/workspace?tab=admin#admin-education">
+        Back to Publishing tools
+      </Link>
       <header className="kit-detail-head">
         <div>
           <span className="eyebrow">
@@ -688,13 +699,35 @@ export default function EducationReview() {
         </p>
       )}
 
+      {session.accountId && !!items.length && (
+        <div className="kit-record">
+          <div className="form">
+            <label htmlFor="education-queue-status">Release status</label>
+            <select
+              id="education-queue-status"
+              ref={statusField}
+              value={statusFilter}
+              onChange={event => setStatusFilter(event.currentTarget.value)}
+            >
+              <option value="">All statuses</option>
+              <option value="PENDING">Pending review</option>
+              <option value="APPROVED">Approved</option>
+              <option value="CHANGES_REQUESTED">Changes requested</option>
+              <option value="REJECTED">Rejected</option>
+              <option value="SUSPENDED">Suspended</option>
+            </select>
+            {hasMore && <p>The status filter applies to loaded releases.</p>}
+          </div>
+        </div>
+      )}
+
       {loading ? (
         <p role="status">
           Loading private review queue…
         </p>
-      ) : items.length ? (
+      ) : visibleItems.length ? (
         <div className="kit-admin-list">
-          {items.map(release => (
+          {visibleItems.map(release => (
             <ReviewCard
               release={release}
               key={
@@ -735,6 +768,16 @@ export default function EducationReview() {
             />
           ))}
         </div>
+      ) : items.length ? (
+        <section className="kit-empty">
+          <h2>No loaded releases match this status.</h2>
+          <button type="button" className="button" onClick={() => {
+            setStatusFilter('');
+            statusField.current?.focus();
+          }}>
+            Clear status filter
+          </button>
+        </section>
       ) : (
         !error && (
           <section className="kit-empty">

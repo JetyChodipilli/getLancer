@@ -5,14 +5,14 @@ import {useRouter} from 'next/navigation';
 import Link from 'next/link';
 import {demoProjectPath,demoPublishingPath} from '@/lib/demo-links';
 import {ArrowRight, ArrowUpRight, Bookmark, Check, CheckCircle2, Code2, RotateCcw, Search, X} from 'lucide-react';
-import BrowseToolbar from './browse-toolbar';
+import BrowseToolbar,{DiscoveryResultsHistory} from './browse-toolbar';
 import DiscoveryDock from './discovery-dock';
 import Preview from './preview';
 import ProjectStack from './project-stack';
 import {useTaxonomy} from '@/lib/use-taxonomy';
 import {api,accountApi,ApiError} from '@/lib/api';
 import {track} from '@/lib/analytics';
-import {emptyFilters, filterParams, type Filters} from '@/lib/discovery';
+import {discoveryProjectHref,emptyFilters, filterParams, type Filters} from '@/lib/discovery';
 import type {Catalog} from '@/lib/server';
 
 function searchCriteria(filters:Filters){
@@ -59,7 +59,6 @@ export default function Explore({items, preview, totalItems, totalPages, filters
  const refined=!!(filters.q||filters.category||filters.technology||filters.projectType||filters.availability||filters.liveDemo||filters.page||filters.sort!=='relevance');
  const criteria=searchCriteria(filters),requestedCriteria=useRef<string|null>(null),seenCriteria=useRef<string|null>(null);
  const hasCriteria=!!(filters.q.trim()||filters.category||filters.technology||filters.projectType||filters.availability||filters.liveDemo);
- const returnQuery=refined?new URLSearchParams({from:filterParams(filters).toString()}).toString():'';
 
  useEffect(()=>{
   if(preview||!visibleIds)return;
@@ -129,6 +128,7 @@ export default function Explore({items, preview, totalItems, totalPages, filters
  </div>;
 
  return <main id="main" className={'paper-marketplace'+(refined?' paper-marketplace-refined':'')}>
+  {!catalogFailure&&<DiscoveryResultsHistory collection="/" filters={filters}/>}
   <DiscoveryDock anchor={heroSearch} q={q} setQ={setQ} filters={filters} pending={pending} update={update} reset={reset} categories={categories} technologies={technologies}/>
   <section className="paper-exhibition" aria-labelledby="paper-home-title">
    <div className={refined ? undefined : 'paper-home-hero'}>
@@ -167,7 +167,7 @@ export default function Explore({items, preview, totalItems, totalPages, filters
    {error&&<p role="alert" className="error">{error}</p>}
    <p role="status" className="paper-save-notice">{saveNotice}</p>
    <div className="paper-project-grid" aria-label="Project demos" aria-busy={pending}>{items.map(product=><article className="paper-project" key={product.id}>
-    <div className="paper-project-media"><Link prefetch={false} href={'/products/'+encodeURIComponent(product.slug)+(returnQuery?'?'+returnQuery:'')} className="paper-project-preview" data-ui="project-preview" aria-label={'Explore '+product.title}><Preview product={product} hoverVideo/></Link>{preview
+    <div className="paper-project-media"><Link prefetch={false} href={discoveryProjectHref(product.slug,'/',filters)} className="paper-project-preview" data-ui="project-preview" aria-label={'Explore '+product.title}><Preview product={product} hoverVideo/></Link>{preview
      ? <Link className="paper-project-save" href={demoProjectPath('project',product.slug)} aria-label={'Save '+product.title+' in the demo'} prefetch={false} tabIndex={0}><Bookmark size={19} aria-hidden="true"/></Link>
      : <button className="paper-project-save" type="button" disabled={saving.includes(product.id)||!savedReady} aria-label={(saved.includes(product.id)?'Unsave ':'Save ')+product.title} aria-busy={saving.includes(product.id)} aria-pressed={saved.includes(product.id)} onClick={()=>save(product.id,product.title)}><Bookmark size={19} fill={saved.includes(product.id)?'currentColor':'none'} aria-hidden="true"/></button>}</div>
     <div className="paper-project-title"><h3>{product.title}</h3><span>{product.technology.split(',')[0]}</span></div><p>{product.summary}</p>
@@ -176,7 +176,14 @@ export default function Explore({items, preview, totalItems, totalPages, filters
    {catalogFailure?<div className="paper-no-results">
      <div role="alert"><h3>We couldn’t load the projects.</h3><p>{catalogFailure.message}</p><p>Support reference: {catalogFailure.reference}</p></div>
      <button type="button" className="button primary" disabled={pending} onClick={()=>startTransition(()=>router.refresh())}>{pending?'Loading projects…':'Try loading again'} <RotateCcw size={16} aria-hidden="true"/></button>
-   </div>:!items.length&&<div className="paper-no-results"><Search size={30} aria-hidden="true"/><h3>No projects found.</h3><p>Try a broader search or remove a filter.</p><button type="button" className="button primary" onClick={reset}>Clear search and filters <X size={16} aria-hidden="true"/></button></div>}
+   </div>:!items.length&&<div className="paper-no-results"><Search size={30} aria-hidden="true"/><h3>No projects found.</h3>
+     {filters.page>0&&totalItems>0?<>
+      <p>Earlier pages still have matching projects.</p>
+      <button type="button" className="button primary" disabled={pending} onClick={()=>update({page:0})}>Go to the first page</button>
+     </>:hasCriteria?<>
+      <p>Try a broader search or remove an active filter above.</p>
+      <button type="button" className="button primary" disabled={pending} onClick={reset}>Clear search and filters <X size={16} aria-hidden="true"/></button>
+     </>:<p>Published projects will appear here.</p>}</div>}
    {!preview&&totalPages>1&&<nav className="pagination" aria-label="Results pages"><button className="button" disabled={pending||filters.page===0} onClick={()=>update({page:filters.page-1})}>Previous</button><span>Page {filters.page+1} of {totalPages}</span><button className="button" disabled={pending||filters.page+1>=totalPages} onClick={()=>update({page:filters.page+1})}>Next</button></nav>}
   </section>
  </main>;

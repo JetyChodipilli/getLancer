@@ -108,7 +108,6 @@ function DashboardContent({ snapshot, demo }: { snapshot: DashboardSnapshot; dem
       </div>)}
     </dl>
     <div className="admin-grid">
-      <InquiryTrend trend={trend} />
       <section className="admin-panel" aria-labelledby="admin-queue-title">
         <div className="admin-panel-head">
           <div><h2 id="admin-queue-title">Needs attention</h2><p className="admin-caption">Current backlog</p></div>
@@ -127,6 +126,7 @@ function DashboardContent({ snapshot, demo }: { snapshot: DashboardSnapshot; dem
           return <li key={key}>{href ? <Link prefetch={false} href={href}>{row}</Link> : <div>{row}</div>}</li>;
         })}</ul>
       </section>
+      <InquiryTrend trend={trend} />
       <section className="admin-panel" aria-labelledby="admin-outcomes-title">
         <h2 id="admin-outcomes-title">Inquiry outcomes</h2><p className="admin-caption">Same inquiry cohort</p>
         <ol className="admin-funnel">

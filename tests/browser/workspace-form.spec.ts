@@ -25,7 +25,7 @@ for(const fieldError of [false,true])test(`a ${fieldError?'field':'summary'} err
  await expect(page.getByRole('button',{name:'Save second',exact:true})).toBeDisabled();await expect(page.locator('form').nth(1).getByRole('status')).toBeEmpty();
  await page.evaluate(()=>{(window as unknown as FormFixtureWindow).finishSave();});
  await expect(summary).toBeFocused();await expect(first).toBeEnabled();await expect(first).toHaveValue('First value');
- if(fieldError){await summary.getByRole('button',{name:'first: Choose another name.',exact:true}).click();await expect(first).toBeFocused();await expect(first).toHaveAttribute('aria-invalid','true');await expect(first).toHaveAttribute('aria-describedby',/.+-error/);}
+ if(fieldError){await summary.getByRole('button',{name:'First name: Choose another name.',exact:true}).click();await expect(first).toBeFocused();await expect(first).toHaveAttribute('aria-invalid','true');await expect(first).toHaveAttribute('aria-describedby',/.+-error/);}
  await page.getByRole('button',{name:'Save second',exact:true}).click();await expect(first).toBeDisabled();
  await expect(page.getByRole('button',{name:'Reject first',exact:true})).toBeDisabled();await expect(page.locator('form').first().getByRole('status')).toBeEmpty();
  await page.evaluate(()=>{(window as unknown as FormFixtureWindow).finishSave();});await expect(page.getByText('Second saved',{exact:true})).toBeVisible();

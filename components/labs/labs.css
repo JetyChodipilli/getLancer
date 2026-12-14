@@ -7,3 +7,7 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.lab-preparation { display: grid; justify-items: start; gap: 12px; margin-block: 20px; }
+.lab-preparation .lab-setup { width: 100%; margin: 0; }
+.lab-availability-actions { margin-top: 12px; }
+.lab-diagnostics summary { cursor: pointer; font-weight: 600; }

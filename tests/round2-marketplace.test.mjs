@@ -39,7 +39,7 @@ test('save mutation rejects duplicate synchronous submission and invalidates den
 test('saved removal authority denial clears cached private entries while a transient failure preserves them',async()=>{
  for(const status of [401,403,503]){
   const state={items:[{slug:'alpha',title:'Prior private save'}],login:false,error:''},generation={current:0},active={current:true};
-  const context={pending:{current:false},loading:false,needsLogin:false,generation,preview:false,ApiError,items:state.items,document:{activeElement:null},setNotice:()=>{},
+  const context={pending:{current:false},loading:false,needsLogin:false,generation,preview:false,ApiError,ordered:state.items,document:{activeElement:null},setNotice:()=>{},
    current:value=>active.current&&value===generation.current,
    api:async()=>{throw new ApiError('Removal failed.','REQUEST_FAILED',status);},
    setItems:value=>state.items=typeof value==='function'?value(state.items):value,setNeedsLogin:value=>state.login=value,setBusy:()=>{},setError:value=>state.error=value,
@@ -53,7 +53,7 @@ test('saved removal authority denial clears cached private entries while a trans
 test('late saved removal cannot alter a replacement list and a current success removes only its row',async()=>{
  for(const changed of [false,true]){
   const work=deferred(),generation={current:0},state={items:[{slug:'alpha'},{slug:'beta'}]};
-  const context={pending:{current:false},loading:false,needsLogin:false,generation,preview:false,items:state.items,document:{activeElement:null},setNotice:()=>{},current:value=>value===generation.current,api:()=>work.promise,
+  const context={pending:{current:false},loading:false,needsLogin:false,generation,preview:false,ordered:state.items,document:{activeElement:null},setNotice:()=>{},current:value=>value===generation.current,api:()=>work.promise,
    setBusy:()=>{},setError:()=>{},setItems:value=>state.items=value(state.items),denied:()=>{},
   };
   const waiting=routine(source('saved-components'),'async function remove(','\n  return <main',context)({slug:'alpha'},{});
@@ -63,9 +63,11 @@ test('late saved removal cannot alter a replacement list and a current success r
 });
 
 test('private preview effect cannot publish an old resource after its cleanup',async()=>{
- const text=source('private-preview'),start=text.indexOf('  useEffect(() => {'),end=text.indexOf('\n  return (',start);assert.ok(start>=0&&end>start);
+ const text=source('private-preview'),start=text.indexOf('  useEffect(() => {');
+ const effectEnd='\n  }, [id]);',end=text.indexOf(effectEnd,start);
+ assert.ok(start>=0&&end>start,'Actual request effect boundaries exist');
  const alpha=deferred(),beta=deferred(),state={project:null,error:''};let cleanup;
- const run=Function('id','api','setProject','setError','useEffect',stripTypeScriptTypes(text.slice(start,end),{mode:'transform'}));
+ const run=Function('id','api','setProject','setError','useEffect',stripTypeScriptTypes(text.slice(start,end+effectEnd.length),{mode:'transform'}));
  const api=path=>path.endsWith('/alpha')?alpha.promise:beta.promise;
  const effect=work=>{cleanup=work();};
  run('alpha',api,value=>state.project=value,value=>state.error=value,effect);cleanup();

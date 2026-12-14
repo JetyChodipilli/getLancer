@@ -234,9 +234,11 @@ body .studio-shell .next-action p { margin-top: 4px; color: var(--studio-muted);
 .team-field-hint { color: var(--studio-muted); font-size: 12px; line-height: 19px; font-weight: 400; }
 .team-field > .team-error, body .studio-shell .team-field > .team-error { margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: #b42318; font-size: 12px; line-height: 19px; font-weight: 400; }
 .team-form .team-form-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
-.team-form fieldset > .team-form-actions { flex-direction: row; padding-top: 20px; margin-top: 4px; border-top: 1px solid var(--studio-line); }
+.team-form fieldset > .team-form-actions { padding-top: 20px; margin-top: 4px; border-top: 1px solid var(--studio-line); }
+.team-form > .form-error-summary { margin-bottom: 16px; }
 .team-form-actions > .team-error { flex-basis: 100%; }
-.team-form-status { color: var(--studio-muted); font-size: 12px; line-height: 20px; }
+.team-form-status { display: inline-flex; align-items: center; gap: 6px; color: var(--studio-muted); font-size: 12px; line-height: 20px; }
+.team-form-status svg { flex-shrink: 0; }
 .team-form-actions .team-form-status:empty { position: absolute; width: 1px; height: 1px; min-height: 0; overflow: hidden; }
 
 .business-dialog .team-form > fieldset:has(> .business-form-grid) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
@@ -331,6 +333,12 @@ body .studio-shell.trust-workspace .trust-project p { margin: 6px 0; font-size: 
   body .studio-shell .browse-sort { flex: 1; min-width: 0; width: auto; }
 }
 @media (max-width: 640px) {
+  .team-form .team-form-actions { flex-direction: column; align-items: stretch; }
+  .team-form .team-form-actions > .button,
+  .template-create-dialog .team-form .team-form-actions > .button {
+    width: 100%;
+    margin-inline-start: 0;
+  }
   body .studio-shell { padding: 16px 16px 32px; }
   body .studio-shell .studio-rail { margin-bottom: 20px; border-radius: 16px; }
   body .studio-shell .studio-rail nav a { gap: 8px; }

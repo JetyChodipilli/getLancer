@@ -5,7 +5,6 @@ import Link from 'next/link';
 import {ArrowUpRight,CheckCircle2,FileArchive,RefreshCw,ShieldCheck,Upload} from 'lucide-react';
 import {Card,CardContent,CardHeader} from '@/components/ui/card';
 import {Badge} from '@/components/ui/badge';
-import {Progress} from '@/components/ui/progress';
 import {Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle} from '@/components/ui/dialog';
 import {api,ApiError} from '@/lib/api';
 import {createHostingPreview,hostedDemoUrl,hostingAttention,hostingBytes,hostingCanPublish,hostingDate,hostingLabel,hostingLimits,hostingPage,validateHostingUpload,type HostedDemo,type HostingConfiguration,type HostingPage,type HostingSource} from '@/lib/hosting';
@@ -21,6 +20,70 @@ async function binaryRequest(path:string,init:RequestInit={}){
   return response;
 }
 function Consent({name='rightsConsent',children}:{name?:string;children:React.ReactNode}){return <label className="hosting-consent"><input name={name} type="checkbox" required/>{children}</label>;}
+
+const reviewStates: Record<HostedDemo['status'],string> = {
+  DRAFT:'Not submitted', PENDING:'Awaiting decision', APPROVED:'Operator approved',
+  CHANGES_REQUESTED:'Changes requested', REJECTED:'Rejected', SUSPENDED:'Suspended',
+};
+
+function publicationState(detail:HostedDemo,publicUrl:string|undefined,sample:boolean,enabled:boolean){
+  if(detail.deploymentState==='DELETED')return {
+    status:'Withdrawn', title:'Withdrawal completed',
+    description:'Upload a new immutable version to submit it for another review.',
+  };
+  if(detail.desiredState==='WITHDRAWN'||hostingAttention(detail))return {
+    status:detail.desiredState==='WITHDRAWN'?'Withdrawal pending':detail.deploymentState==='CREATING'?'Publication in progress':'Reconcile deployment',
+    title:'Recovery needs attention',
+    description:'Reconcile this deployment to check its current status and keep the same deployment identity.',
+  };
+  if(detail.deploymentState==='READY'){
+    if(publicUrl)return {
+      status:'Public demo available', title:'Publication ready',
+      description:'The public demo opens on an isolated origin. Access is checked on each visit.',
+    };
+    if(sample&&detail.status==='APPROVED')return {
+      status:'Simulated only', title:'Simulated publication ready',
+      description:'The sample simulates publishing on this page.',
+    };
+    return {
+      status:detail.expiresAt&&Date.parse(detail.expiresAt)<=Date.now()?'Expired':'Access unavailable',
+      title:'Public access unavailable',
+      description:'Check the expiry and review decision below, then refresh the package status.',
+    };
+  }
+  if(hostingCanPublish(detail))return enabled?{
+    status:'Ready to publish', title:'Reviewed and ready to publish',
+    description:'Publish this approved version to create the demo link.',
+  }:{
+    status:'Hosting unavailable', title:'Publication unavailable',
+    description:'Check hosting availability to publish this approved version.',
+  };
+  if(detail.status==='PENDING')return {
+    status:'Awaiting approval', title:'Waiting for operator review',
+    description:'Check the review decision here before publishing this version.',
+  };
+  const draft=detail.status==='DRAFT';
+  return {
+    status:draft?'Awaiting approval':'Blocked by review', title:'Review required before publication',
+    description:draft?'Review the package and rights details, then submit this exact version for operator review.':
+      detail.status==='SUSPENDED'?'Read the review reason. Public access requires operator approval.':
+      'Read the review reason and upload a new version if the static files need to change.',
+  };
+}
+
+function HostingSteps({detail,publishStatus,sample}:{detail:HostedDemo;publishStatus:string;sample:boolean}){
+  const current=detail.desiredState==='WITHDRAWN'||detail.status==='APPROVED'?2:detail.status==='DRAFT'?0:1;
+  const stages=[
+    {title:'Package',status:(sample?'Sample version ':'Uploaded version ')+detail.version},
+    {title:'Review',status:reviewStates[detail.status]},
+    {title:'Published',status:publishStatus},
+  ];
+  return <ol className="hosting-steps" role="list" aria-label="Package review and publication progress">
+    {stages.map(({title,status},index)=><li key={title} aria-current={index===current?'step':undefined}>
+      <strong>{title}</strong><span>{status}</span>
+    </li>)}
+  </ol>;
+}
 
 export default function HostingWorkspace({demo=false}:{demo?:boolean}){
   const [preview]=useState(()=>demo?createHostingPreview():null),[actor,setActor]=useState<'BUILDER'|'OPERATOR'>('BUILDER');
@@ -100,7 +163,8 @@ export default function HostingWorkspace({demo=false}:{demo?:boolean}){
   async function withdraw(){if(!detail)return false;const result=await change(()=>preview?preview.withdraw(detail.id):post('/me/hosting/'+detail.id+'/withdraw'),preview?'Sample withdrawn. No external deployment was deleted.':'Withdrawal recorded. Public access is denied; check the deployment state for deletion confirmation.');if(result!==false)close();return result;}
   async function download(){if(!detail||preview)return;const id=detail.id,run=++generation.current,op=++operation.current;setBusy(true);setError('');setNote('');try{const response=await binaryRequest('/me/hosting/'+id+'/package'),blob=await response.blob();if(!mounted.current||run!==generation.current||op!==operation.current)return;const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='frontend-'+id+'.zip';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);setNote('Package ZIP downloaded.');}catch(problem){if(mounted.current&&run===generation.current){if(problem instanceof ApiError&&[401,403].includes(problem.status))clear();setError((problem as Error).message);}}finally{if(mounted.current&&op===operation.current)setBusy(false);}}
   const disabled=busy||loading,builder=!preview||actor==='BUILDER',link=detail&&!preview?hostedDemoUrl(detail):undefined;
-  const steps=detail?detail.status==='APPROVED'?(detail.deploymentState==='READY'?100:67):detail.status==='PENDING'?34:0:0;
+  const limits=config??hostingLimits;
+  const publication=detail?publicationState(detail,link,!!preview,!!config?.enabled):null;
   return <WorkspaceFrame section="hosting" title="Hosted frontend demos" description="Upload a built static frontend, get it reviewed, then publish it on an isolated demo origin." preview={demo} actions={<button className="button primary" disabled={disabled||!authenticated||!builder||!config?.enabled||records.totalItems>=10} onClick={event=>show('upload',event.currentTarget)}><Upload size={17} aria-hidden="true"/>{preview?'Copy bundled sample':'Upload frontend ZIP'}</button>}>
     {preview&&<PreviewControls title="Hosted frontend sample" note="Bundled frontend metadata only. Review, publication and recovery are simulated in memory. No account, upload, API or publisher request is sent; no live demo is created."><label>Sample actor<select aria-label="Sample actor" value={actor} disabled={disabled} onChange={event=>{const next=event.target.value as typeof actor;operation.current++;preview.setActor(next);setActor(next);setBusy(false);close();void load();}}><option value="BUILDER">Builder</option><option value="OPERATOR">Operator (simulated)</option></select></label><button className="button" disabled={disabled} onClick={()=>{operation.current++;preview.reset();setActor('BUILDER');setBusy(false);close();void load('',0,0);}}>Reset sample</button>{detail&&builder&&hostingCanPublish(detail)&&<button className="button" disabled={disabled} onClick={()=>act(()=>preview.publish(detail.id,true),'Interrupted publication simulated. Reconcile the same reservation.')}>Simulate interrupted publication</button>}{detail&&builder&&['READY','UNKNOWN'].includes(detail.deploymentState)&&<button className="button" disabled={disabled} onClick={()=>act(()=>preview.withdraw(detail.id,true),'Delayed deletion simulated. Access is denied while recovery is pending.')}>Simulate delayed withdrawal</button>}</PreviewControls>}
     {error&&<p className="hosting-notice error" role="alert" tabIndex={-1} ref={summary}>{error}</p>}{note&&<p className="hosting-notice" role="status">{note}</p>}{loading&&<p className="hosting-notice" role="status">Loading frontend packages…</p>}
@@ -108,30 +172,81 @@ export default function HostingWorkspace({demo=false}:{demo?:boolean}){
     {authenticated&&<>
       {!config?.enabled&&<p className="hosting-notice">Hosting is unavailable. {config?.reason||'The static publisher is not configured.'} Existing withdrawal and recovery controls remain available.</p>}
       <div className="hosting-layout" aria-busy={loading}>
-        <Card className="hosting-chooser"><CardHeader><h2>Frontend packages</h2><span className="hosting-muted">{records.totalItems} / {config?.maxRecords||10} retained</span></CardHeader><CardContent>{records.items.length?<nav aria-label="Frontend packages">{records.items.map(item=><button key={item.id} disabled={disabled} aria-current={item.id===selected?'true':undefined} onClick={()=>select(item.id)}><strong>{item.title}</strong><span>{item.productTitle}</span><small>{item.version} · {hostingLabel(item.status)}</small></button>)}</nav>:<p>No frontend packages yet. Upload a ZIP containing built HTML, CSS and JavaScript with a root index.html.</p>}<HostingPagination label="Package" page={records} busy={disabled} onPage={page=>void load('',page)}/></CardContent></Card>
-        <div className="hosting-main">{detail?<>
+        <Card className="hosting-chooser">
+          <CardHeader><h2>Frontend packages</h2><span className="hosting-muted">{records.totalItems} / {config?.maxRecords||10} retained</span></CardHeader>
+          <CardContent>
+            {records.items.length?<>
+              <nav className="hosting-package-list" aria-label="Frontend packages">
+                {records.items.map(item=><button key={item.id} disabled={disabled} aria-current={item.id===selected?'true':undefined} onClick={()=>select(item.id)}><strong>{item.title}</strong><span>{item.productTitle}</span><small>{item.version} · {hostingLabel(item.status)}</small></button>)}
+              </nav>
+              <label className="hosting-package-picker">Frontend package version
+                <select value={selected} disabled={disabled} onChange={event=>select(event.target.value)}>
+                  {detail&&!records.items.some(item=>item.id===detail.id)&&<option value={detail.id}>{detail.title} · {detail.version}</option>}
+                  {records.items.map(item=><option key={item.id} value={item.id}>{item.title} · {item.version}</option>)}
+                </select>
+              </label>
+            </>:<p>No frontend packages yet. Upload a ZIP containing built HTML, CSS and JavaScript with a root index.html.</p>}
+            <HostingPagination label="Package" page={records} busy={disabled} onPage={page=>void load('',page)}/>
+          </CardContent>
+        </Card>
+        <div className="hosting-main">{detail&&publication?<>
           <Card className="hosting-current"><CardHeader><div><span className="hosting-kicker">{preview?'Bundled local exercise':'Immutable static package'}</span><h2 ref={focusHeading} tabIndex={-1}>{detail.title}</h2><p className="hosting-muted">{detail.productTitle} · version {detail.version}</p></div><Badge variant="outline">{hostingLabel(detail.status)}</Badge></CardHeader><CardContent>
             <div className="hosting-facts"><div><FileArchive size={21} aria-hidden="true"/><strong>{hostingBytes(detail.sizeBytes)}</strong><span>compressed ZIP</span></div><div><strong>{detail.fileCount} files</strong><span>{hostingBytes(detail.expandedBytes)} expanded</span></div><div><strong>{hostingLabel(detail.deploymentState)}</strong><span>{hostingLabel(detail.desiredState)} intent</span></div></div>
-            <Progress value={steps} aria-label="Package review and publication progress" aria-valuetext={detail.status==='APPROVED'?(detail.deploymentState==='READY'?'Reviewed; publication ready':'Reviewed; publication pending'):detail.status==='PENDING'?'Waiting for review':'Draft or review blocked'}/><div className="hosting-steps"><span>1. Package</span><span>2. Review</span><span>3. Publish</span></div>
-            <div className="hosting-state"><strong>{hostingAttention(detail)?'Recovery needs attention':detail.deploymentState==='READY'?(preview?'Simulated publication ready':link?'Publication ready':'Public access unavailable'):detail.deploymentState==='DELETED'?'Withdrawal completed':detail.status==='PENDING'?'Waiting for operator review':detail.status==='APPROVED'?'Reviewed and ready to publish':'Review required before publication'}</strong><p>{hostingAttention(detail)?'Refresh or reconcile this same deployment identity. An uncertain response must never create a second deployment.':detail.deploymentState==='DELETED'?'This identity stays withdrawn. Upload a new immutable version if you need another reviewed publication.':preview?'The bundled sample never serves a live frontend. All actions remain on this page.':'Packages are checked separately from publication. Public access is rechecked on every hosted request.'}</p>{detail.expiresAt&&<p>Fixed expiry: {hostingDate(detail.expiresAt)}</p>}{detail.deploymentId&&<p className="hosting-reference">Deployment: {detail.deploymentId}</p>}{detail.reviewReason&&<p>Review reason: {detail.reviewReason}</p>}</div>
+            <HostingSteps detail={detail} publishStatus={publication.status} sample={!!preview}/>
+            <div className="hosting-state">
+              <strong>{publication.title}</strong>
+              <p>{publication.description}</p>
+              {detail.reviewReason&&<p><strong>Review reason</strong> {detail.reviewReason}</p>}
+              {detail.expiresAt&&<p>Fixed expiry: {hostingDate(detail.expiresAt)}</p>}
+              {detail.deploymentId&&<p className="hosting-reference">Deployment: {detail.deploymentId}</p>}
+            </div>
             <div className="hosting-actions">
               {builder&&['DRAFT','CHANGES_REQUESTED'].includes(detail.status)&&detail.deploymentState==='NOT_CREATED'&&<button className="button primary" disabled={disabled||!config?.enabled} onClick={event=>show('submit',event.currentTarget)}>Review rights & submit</button>}
               {preview&&!builder&&['PENDING','APPROVED','SUSPENDED'].includes(detail.status)&&<button className="button primary" disabled={disabled} onClick={event=>show('review',event.currentTarget)}>Simulate operator review</button>}
               {builder&&hostingCanPublish(detail)&&<button className="button primary" disabled={disabled||!config?.enabled} onClick={()=>act(()=>preview?preview.publish(detail.id):post('/me/hosting/'+detail.id+'/deploy'),preview?'Publication simulated locally. No external demo exists.':'Publication status refreshed. Open the demo only when its URL is available.')}>{preview?'Simulate publication':'Publish reviewed frontend'}</button>}
-              {link&&<a className="button primary" href={link} target="_blank" rel="noopener noreferrer">Open hosted demo<ArrowUpRight size={15} aria-hidden="true"/></a>}
+              {link&&!disabled&&<a className="button primary" href={link} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">Open hosted demo<ArrowUpRight size={15} aria-hidden="true"/></a>}
               {builder&&hostingAttention(detail)&&<button className="button" disabled={disabled} onClick={()=>act(()=>preview?preview.reconcile(detail.id):post('/me/hosting/'+detail.id+'/reconcile'),preview?'Same sample deployment reconciled locally.':'Deployment reconciliation refreshed.')}><RefreshCw size={16} aria-hidden="true"/>{preview?'Simulate reconciliation':'Reconcile deployment'}</button>}
               {builder&&detail.deploymentState!=='DELETED'&&<button className="button" disabled={disabled} onClick={event=>show('withdraw',event.currentTarget)}>Withdraw frontend</button>}
               {!preview&&<button className="button" disabled={disabled} onClick={()=>void download()}>Download package ZIP</button>}
               <button className="button" disabled={disabled} onClick={()=>void load()}>Refresh status</button>
             </div>
           </CardContent></Card>
-          <Card><CardHeader><h2>Package & rights</h2><p className="hosting-muted">Built static files only. No server source, builds or package installs run.</p></CardHeader><CardContent><dl className="hosting-details"><div><dt>Rights consent</dt><dd>{detail.rightsConsentAt?hostingDate(detail.rightsConsentAt):'Not yet recorded for this sample'}</dd></div><div><dt>Archive SHA-256</dt><dd className="hosting-hash">{detail.archiveSha256}</dd></div><div><dt>Manifest SHA-256</dt><dd className="hosting-hash">{detail.manifestSha256}</dd></div></dl><details className="hosting-manifest"><summary>File manifest ({detail.fileCount})</summary><ul>{detail.files.map(file=><li key={file.path}><strong>{file.path}</strong><span>{hostingBytes(file.sizeBytes)}</span><code>{file.sha256}</code></li>)}</ul></details><p className="hosting-muted">You retain responsibility for the package and permission to distribute its code, assets and data. Review does not guarantee safety or intellectual property rights.</p></CardContent></Card>
+          <Card>
+            <CardHeader><h2>Package & rights</h2><p className="hosting-muted">File checks and consent for version {detail.version}.</p></CardHeader>
+            <CardContent>
+              <dl className="hosting-details">
+                <div><dt>Entry point</dt><dd>{detail.files.some(file=>file.path==='index.html')?'Root index.html found in manifest.':'The manifest lacks a root index.html. Check the package before submitting.'}</dd></div>
+                <div><dt>Rights consent</dt><dd>{detail.rightsConsentAt?hostingDate(detail.rightsConsentAt):'Consent is required before review.'}</dd></div>
+                <div><dt>Archive SHA-256</dt><dd className="hosting-hash">{detail.archiveSha256}</dd></div>
+                <div><dt>Manifest SHA-256</dt><dd className="hosting-hash">{detail.manifestSha256}</dd></div>
+              </dl>
+              <details className="hosting-manifest"><summary>File manifest ({detail.fileCount})</summary><ul>{detail.files.map(file=><li key={file.path}><strong>{file.path}</strong><span>{hostingBytes(file.sizeBytes)}</span><code>{file.sha256}</code></li>)}</ul></details>
+              <p className="hosting-muted">You retain responsibility for the package and permission to distribute its code, assets and data. Review does not guarantee safety or intellectual property rights.</p>
+            </CardContent>
+          </Card>
           <Card><CardHeader><h2>Activity</h2></CardHeader><CardContent>{detail.audit.length?<ol className="hosting-activity">{detail.audit.map(item=><li key={item.id}><strong>{hostingLabel(item.action)}</strong><p>{item.detail}</p><small>{hostingDate(item.createdAt)}</small></li>)}</ol>:<p className="hosting-muted">No review or deployment activity yet.</p>}</CardContent></Card>
-        </>:<Card><CardContent className="hosting-empty"><FileArchive aria-hidden="true"/><h2>Prepare a static export</h2><p>Keep the ZIP under 5 MiB, expanded content under 10 MiB and files under 256. Include index.html at its root.</p></CardContent></Card>}</div>
+        </>:<Card><CardContent className="hosting-empty"><FileArchive aria-hidden="true"/><h2>Prepare a static export</h2><p>ZIP the contents of your local build output with index.html at its root. Keep the ZIP within {hostingBytes(limits.maxCompressedBytes)}, the expanded contents within {hostingBytes(limits.maxExpandedBytes)} and the file count within {limits.maxFiles}.</p></CardContent></Card>}</div>
       </div>
     </>}
     <Dialog open={!!dialog} onOpenChange={open=>{if(!open&&!busy)close();}}><DialogContent className="hosting-dialog" onEscapeKeyDown={event=>{if(busy)event.preventDefault();}} onPointerDownOutside={event=>{if(busy)event.preventDefault();}} onCloseAutoFocus={event=>{event.preventDefault();if(opener.current?.isConnected)opener.current.focus();else focusHeading.current?.focus();}}><DialogHeader><DialogTitle>{dialog==='upload'?(preview?'Copy bundled sample package':'Upload built frontend ZIP'):dialog==='submit'?'Review rights & submit':dialog==='review'?'Simulated operator review':'Withdraw frontend'}</DialogTitle><DialogDescription>{dialog==='upload'?'Every upload is an immutable version attached to your current eligible public proof.':dialog==='submit'?'Operator review comes first. Publication is a separate action after approval.':dialog==='review'?'Local sample checks only. A real operator must download the archive with MFA and inspect its contents and rights.':'Withdrawal denies public access before provider deletion finishes. Recovery keeps the same deployment identity.'}</DialogDescription></DialogHeader>
-      {dialog==='upload'&&<TeamForm key={'upload-'+privateEpoch} busy={disabled} pendingLabel={preview?'Copying sample…':'Uploading package…'} pendingMessage={preview?'Copying the bundled sample locally…':'Waiting for the private package upload confirmation…'} successMessage={preview?'Bundled sample copied locally. No archive was uploaded.':'Package uploaded as a private draft. Operator review is separate.'} label={preview?'Copy sample draft':'Upload immutable package'} onSave={upload}><Field name="productId" label="Current public proof" value={sources.items.some(item=>item.id===sourceHint)?sourceHint:''} options={[{value:'',label:'Choose a current public proof'},...sources.items.map(item=>({value:item.id,label:item.title}))]}/>{!sources.items.length&&<p className="hosting-muted">No eligible proof on this page. Uploads need your currently approved public proof and a verified repository.</p>}<HostingPagination label="Proof source" page={sources} busy={disabled} onPage={page=>void load(selected,records.page,page)}/><Field name="title" label="Frontend title" value={preview?'Approval portal frontend':''} minLength={3} maxLength={100}/><Field name="version" label="Package version" value={preview?'1.0.1':''} minLength={1} maxLength={40} hint="1–40 letters, numbers, dots, underscores, plus or hyphen; start with a letter or number."/>{preview?<p className="hosting-notice"><CheckCircle2 size={17} aria-hidden="true"/>Bundled sample: index.html, CSS, JavaScript and license metadata. No file is uploaded.</p>:<label className="team-field"><span className="team-field-label">Built frontend ZIP</span><input aria-label="Built frontend ZIP" aria-invalid={fileError?true:undefined} aria-describedby={fileError?"hosting-file-hint hosting-file-error":"hosting-file-hint"} name="file" type="file" accept=".zip,application/zip" required onChange={event=>{uploadFile.current=event.target.files?.[0]||null;setFileError('');}}/><span id="hosting-file-hint" className="team-field-hint">5 MiB compressed / 10 MiB expanded / 256 files. Include root index.html. Secrets, private data, nested archives and server source are rejected.</span>{fileError&&<span id="hosting-file-error" className="team-error">{fileError}</span>}</label>}<Consent>I own this package or have permission to distribute and host its code, assets and data. I understand that review does not guarantee safety or rights.</Consent></TeamForm>}
+      {dialog==='upload'&&<TeamForm key={'upload-'+privateEpoch} busy={disabled} pendingLabel={preview?'Copying sample…':'Uploading package…'} pendingMessage={preview?'Copying the bundled sample locally…':'Waiting for the private package upload confirmation…'} successMessage={preview?'Bundled sample copied locally. No archive was uploaded.':'Package uploaded as a private draft. Operator review is separate.'} label={preview?'Copy sample draft':'Upload immutable package'} onSave={upload}>
+        <Field name="productId" label="Current public proof" value={sources.items.some(item=>item.id===sourceHint)?sourceHint:''} options={[{value:'',label:'Choose a current public proof'},...sources.items.map(item=>({value:item.id,label:item.title}))]}/>
+        {!sources.items.length&&<p className="hosting-muted">No eligible proof on this page. Uploads need your currently approved public proof and a verified repository.</p>}
+        <HostingPagination label="Proof source" page={sources} busy={disabled} onPage={page=>void load(selected,records.page,page)}/>
+        <Field name="title" label="Frontend title" value={preview?'Approval portal frontend':''} minLength={3} maxLength={100}/>
+        <Field name="version" label="Package version" value={preview?'1.0.1':''} minLength={1} maxLength={40} hint="1–40 letters, numbers, dots, underscores, plus or hyphen; start with a letter or number."/>
+        {preview?<p className="hosting-notice"><CheckCircle2 size={17} aria-hidden="true"/>Bundled sample: index.html, CSS, JavaScript and license metadata. No file is uploaded.</p>:
+          <label className="team-field">
+            <span className="team-field-label">Built frontend ZIP</span>
+            <span id="hosting-file-hint" className="team-field-hint hosting-upload-guide">
+              <span>Run your project’s static build locally. ZIP the contents of the output folder, such as dist or out, so index.html is at the ZIP root beside its CSS, JavaScript and assets.</span>
+              <span>{hostingBytes(limits.maxCompressedBytes)} compressed, {hostingBytes(limits.maxExpandedBytes)} expanded, up to {limits.maxFiles} files. Include only public static files. Secrets, private data, nested archives and server source are rejected.</span>
+            </span>
+            <input aria-label="Built frontend ZIP" aria-invalid={fileError?true:undefined} aria-describedby={fileError?'hosting-file-hint hosting-file-error':'hosting-file-hint'} name="file" type="file" accept=".zip,application/zip" required onChange={event=>{uploadFile.current=event.target.files?.[0]||null;setFileError('');}}/>
+            {fileError&&<span id="hosting-file-error" className="team-error">{fileError}</span>}
+          </label>}
+        <Consent>I own this package or have permission to distribute and host its code, assets and data. I understand that review does not guarantee safety or rights.</Consent>
+      </TeamForm>}
       {dialog==='submit'&&detail&&<TeamForm key={'submit-'+detail.id+'-'+privateEpoch} busy={disabled} pendingLabel="Submitting for review…" pendingMessage={preview?'Simulating review submission locally…':'Waiting for review submission confirmation…'} successMessage={preview?'Sample submitted for simulated review locally.':'Package submitted for operator review. It is not published.'} label={preview?'Submit sample for review':'Submit package for review'} onSave={submit}><p>{detail.title} · {detail.version} · {hostingBytes(detail.sizeBytes)} · {detail.fileCount} files</p><Consent>I confirm my rights to host this exact immutable package and accept responsibility for its code, assets and data.</Consent></TeamForm>}
       {dialog==='review'&&detail&&<TeamForm key={'review-'+detail.id+'-'+privateEpoch} busy={disabled} pendingLabel="Simulating review…" pendingMessage="Recording the simulated review locally…" successMessage="Simulated review recorded locally. No live package changed." label="Record simulated review" onSave={sampleReview}><Field name="action" label="Sample review decision" options={detail.status==='APPROVED'?[{value:'SUSPEND',label:'Suspend sample approval'}]:[{value:'APPROVE',label:'Approve sample package'},{value:'CHANGES_REQUESTED',label:'Request changes'},{value:'REJECT',label:'Reject sample package'}]}/><Field name="reason" label="Sample review reason" type="textarea" minLength={10} maxLength={2000}/><Consent name="packageReviewed">I inspected the labelled bundled sample file manifest.</Consent><Consent name="rightsReviewed">I reviewed the sample rights consent.</Consent></TeamForm>}
       {dialog==='withdraw'&&detail&&<TeamForm key={'withdraw-'+detail.id+'-'+privateEpoch} busy={disabled} pendingLabel="Recording withdrawal…" pendingMessage={preview?'Withdrawing the local sample…':'Waiting for withdrawal confirmation…'} successMessage={preview?'Sample withdrawn locally. No external deployment was deleted.':'Withdrawal recorded. Check deployment state for deletion confirmation.'} label={preview?'Withdraw sample':'Confirm withdrawal'} onSave={withdraw}><p>{detail.title} · {detail.version}. A withdrawn deployment cannot be resurrected by a delayed publication response.</p></TeamForm>}

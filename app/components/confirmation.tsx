@@ -15,6 +15,8 @@ import { api, ApiError } from '@/lib/api';
 
 export default function Confirmation() {
   const linkRevision = useRef(0);
+  const errorNotice = useRef<HTMLParagraphElement>(null);
+  const successNotice = useRef<HTMLDivElement>(null);
 
   const [token, setToken] = useState('');
 
@@ -33,6 +35,13 @@ export default function Confirmation() {
   const [busy, setBusy] = useState(false);
   const [canRetry, setCanRetry] = useState(false);
   const [needsNewLink, setNeedsNewLink] = useState(false);
+  const accountLogin = '/login?next=%2Fworkspace%3Ftab%3Daccount';
+
+  useEffect(()=>{
+    if(busy)return;
+    if(error)errorNotice.current?.focus();
+    else if(message)successNotice.current?.focus();
+  },[busy,error,message]);
 
   const invalidateLink = useCallback(() => {
     linkRevision.current++;
@@ -192,7 +201,9 @@ export default function Confirmation() {
           ? 'Your account is closed. Public content is hidden and retained records are pending a privacy review.'
           : context?.kind === 'PASSWORD_RESET'
             ? 'Your password has been changed. You can log in now.'
-            : context?.kind === 'REVIEW'
+            : context?.kind === 'EMAIL_VERIFICATION'
+              ? 'Your email is verified. You can now continue to your workspace.'
+              : context?.kind === 'REVIEW'
               ? 'Your review has been saved for moderation.'
               : 'Your response has been recorded.'
       );
@@ -268,6 +279,8 @@ export default function Confirmation() {
           <div
             role="status"
             className="success"
+            tabIndex={-1}
+            ref={successNotice}
           >
             {message}
           </div>
@@ -297,10 +310,12 @@ export default function Confirmation() {
                       id="new-password"
                       type="password"
                       autoComplete="new-password"
+                      aria-describedby="confirmation-password-hint"
                       minLength={12}
                       maxLength={72}
                       required
                     />
+                    <p id="confirmation-password-hint" className="muted">Use at least 12 characters. You can paste a password or use a password manager.</p>
                   </>
                 )}
 
@@ -379,6 +394,8 @@ export default function Confirmation() {
           <p
             role="alert"
             className="error"
+            tabIndex={-1}
+            ref={errorNotice}
           >
             {error}
           </p>
@@ -394,17 +411,30 @@ export default function Confirmation() {
           </button>
         )}
 
-        {needsNewLink && <section aria-labelledby="confirmation-recovery">
+        {needsNewLink && <section className="confirmation-recovery" aria-labelledby="confirmation-recovery">
           <h2 id="confirmation-recovery">Get a fresh link</h2>
-          <p>For account verification, log in and choose Resend email in your workspace. For a password reset, request a new link.</p>
-          <div className="policy-links">
-            <Link href="/login" className="button primary">Log in to resend verification</Link>
-            <Link href="/login?reset=1" className="button">Request a new password reset</Link>
-          </div>
-          <p>For an inquiry, reopen the original project and send a new brief if the confirmation window has expired.</p>
+          {kind==='ACCOUNT_DELETION'?<>
+            <p>Sign in if needed, then open your account settings to request a fresh account closure link.</p>
+            <Link href={accountLogin} className="button primary">Log in to account settings</Link>
+          </>:kind==='PASSWORD_RESET'?<>
+            <p>Request a new reset link for the email address you use to sign in.</p>
+            <Link href="/login?reset=1" className="button primary">Request a new password reset</Link>
+          </>:kind==='EMAIL_VERIFICATION'?<>
+            <p>Sign in and resend the verification email from your workspace.</p>
+            <Link href={accountLogin} className="button primary">Log in to resend verification</Link>
+          </>:<>
+            <p>For account verification, log in and choose Resend email in your workspace. For a password reset, request a new link.</p>
+            <div className="policy-links">
+              <Link href="/login" className="button primary">Log in to resend verification</Link>
+              <Link href="/login?reset=1" className="button">Request a new password reset</Link>
+            </div>
+            <p>For an inquiry, reopen the original project and send a new brief if the confirmation window has expired.</p>
+          </>}
         </section>}
 
         {message&&kind==='PASSWORD_RESET'&&context?.used&&<Link href="/login?reset=1" className="button">Request a new password reset</Link>}
+        {message&&kind==='PASSWORD_RESET'&&!context?.used&&<Link href="/login" className="button primary">Log in with your new password</Link>}
+        {message&&kind==='EMAIL_VERIFICATION'&&<Link href="/workspace" className="button primary">Continue to your workspace</Link>}
 
         <div
           className="policy-links"

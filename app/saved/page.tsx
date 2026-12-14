@@ -5,6 +5,7 @@ import {api,accountApi,ApiError} from '@/lib/api';
 import {demoSavedPath} from '@/lib/demo-links';
 import {recordPage,type RecordPage} from '@/lib/record-page';
 import MoreRecords from '../components/more-records';
+import SavedWorkNavigation,{sortSavedWork,useSavedWorkNavigation} from '../components/saved-work-navigation';
 
 type SavedProject={id:string;available:boolean;slug?:string;title?:string;summary?:string};
 type SavedPage=RecordPage<SavedProject>&{generation:number};
@@ -13,6 +14,8 @@ const path='/me/saved-products';
 export default function Saved(){
  const [items,setItems]=useState<SavedProject[]>([]),[page,setPage]=useState<SavedPage|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState<SavedLoadError|null>(null),[rowErrors,setRowErrors]=useState<Record<string,string>>({}),[removing,setRemoving]=useState<string[]>([]),[authorizationLost,setAuthorizationLost]=useState(false),[epoch,setEpoch]=useState(0);
  const [notice,setNotice]=useState('');
+ const navigation=useSavedWorkNavigation('projects',!loading&&!error);
+ const ordered=sortSavedWork(items,navigation.order);
  const rowActions=useRef(new Map<string,HTMLButtonElement>()),emptyHeading=useRef<HTMLHeadingElement>(null);
  const focusAfterRemove=useRef<{trigger:HTMLButtonElement;next:string[]} | null>(null);
  const mounted=useRef(true),generation=useRef(0),accessEpoch=useRef(0),controller=useRef<AbortController|null>(null),pending=useRef(new Set<string>()),reading=useRef(false),account=useRef<string|null>(null);
@@ -45,8 +48,8 @@ export default function Saved(){
  async function remove(project:SavedProject,trigger:HTMLButtonElement){
   const {id}=project;
   if(pending.current.has(id)||reading.current||authorizationLost)return;
-  const position=items.findIndex(item=>item.id===id);
-  const next=[...items.slice(position+1),...items.slice(0,position).reverse()].map(item=>item.id);
+  const position=ordered.findIndex(item=>item.id===id);
+  const next=[...ordered.slice(position+1),...ordered.slice(0,position).reverse()].map(item=>item.id);
   const restoreFocus=document.activeElement===trigger;
   const authority=accessEpoch.current;pending.current.add(id);setRemoving([...pending.current]);setRowErrors(old=>{const next={...old};delete next[id];return next;});
   // DELETE shifts the server's OFFSETs. Discard old continuations immediately and
@@ -60,14 +63,15 @@ export default function Saved(){
   catch(problem){if(mounted.current&&authority===accessEpoch.current&&!denied(problem))setRowErrors(old=>({...old,[id]:(problem as Error).message}));}
   finally{if(mounted.current&&authority===accessEpoch.current){pending.current.delete(id);setRemoving([...pending.current]);if(!pending.current.size)void load();}}
  }
- return <main className="wrap" id="main"><div className="intro"><div><span className="eyebrow">Your shortlist</span><h1>Saved projects</h1><p>A place for work you want to return to.</p><Link href="/saved/components" className="button">Saved components</Link></div></div>
+ return <main className="wrap" id="main"><div className="intro"><div><span className="eyebrow">Your shortlist</span><h1>Saved projects</h1><p>A place for work you want to return to.</p></div></div>
+  <SavedWorkNavigation kind="projects" order={navigation.order} onOrder={navigation.changeOrder} showSort={items.length>0}/>
   <p role="status" className="sr-only">{notice}</p>
   {loading&&<p role="status">{items.length?'Refreshing saved projects…':'Loading saved projects…'}</p>}
   {error&&<div className="error" role="alert"><p>{error.message}</p>{error.preview
    ? <Link href={demoSavedPath} className="button">Open the demo shortlist</Link>
    : <>{authorizationLost&&<Link href="/login" className="link">Log in</Link>}<button type="button" className="button" disabled={loading||removing.length>0} onClick={()=>void load()}>Retry loading saved projects</button></>}
   </div>}
-  {items.map(project=><div className="row" key={project.id}><div className="grow"><h3>{project.available?<Link href={'/products/'+project.slug}>{project.title}</Link>:'Project unavailable'}</h3><span className="muted">{project.available?project.summary:'This project is no longer publicly available.'}</span>{rowErrors[project.id]&&<p className="error" role="alert">{rowErrors[project.id]}</p>}</div><button type="button" className="button" data-project-id={project.id} ref={button=>{if(button)rowActions.current.set(project.id,button);else rowActions.current.delete(project.id);}} aria-label={'Remove '+(project.title||'unavailable project')} aria-disabled={loading||removing.includes(project.id)} onClick={event=>void remove(project,event.currentTarget)}>{removing.includes(project.id)?'Removing…':'Remove'}</button></div>)}
+  {ordered.map(project=><div className="row" key={project.id}><div className="grow"><h3>{project.available?<Link href={'/products/'+project.slug} onClick={navigation.rememberPosition}>{project.title}</Link>:'Project unavailable'}</h3><span className="muted">{project.available?project.summary:'This project is no longer publicly available.'}</span>{rowErrors[project.id]&&<p className="error" role="alert">{rowErrors[project.id]}</p>}</div><button type="button" className="button" data-project-id={project.id} ref={button=>{if(button)rowActions.current.set(project.id,button);else rowActions.current.delete(project.id);}} aria-label={'Remove '+(project.title||'unavailable project')} aria-disabled={loading||removing.includes(project.id)} onClick={event=>void remove(project,event.currentTarget)}>{removing.includes(project.id)?'Removing…':'Remove'}</button></div>)}
   {page&&!loading&&!items.length&&<div className="empty"><h2 ref={emptyHeading} tabIndex={-1}>Your next idea could be here.</h2><p>Save a project while exploring to add it to your shortlist.</p><Link className="button" href="/">Explore projects</Link></div>}
   {page&&!loading&&!removing.length&&<MoreRecords<SavedProject> key={epoch} path={path} firstPage={page} request={privateRequest} label="Load more saved projects" onItems={rows=>{if(page.generation===generation.current)setItems(old=>[...old,...rows.filter(row=>!old.some(item=>item.id===row.id))]);}} onError={problem=>{if(page.generation===generation.current)denied(problem);}}/>}
  </main>;

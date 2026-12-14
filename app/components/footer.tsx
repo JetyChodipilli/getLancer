@@ -24,9 +24,8 @@ export default function Footer({ preview = false }: { preview?: boolean }) {
       id: 'footer-work',
       title: 'Workspace',
       links: [
-        ['Builder workspace', workspace],
-        ['Business workspace', business],
-        ['Start a project request', business],
+        ['Personal workspace', workspace],
+        ['Business hiring', business],
         ['Saved projects', '/saved'],
       ],
     },
@@ -34,7 +33,7 @@ export default function Footer({ preview = false }: { preview?: boolean }) {
       id: 'footer-help',
       title: 'Help & policies',
       links: [
-        ['Support & reporting', '/report'],
+        ['Report a concern', '/report'],
         ['Terms of use', '/policies#terms'],
         ['Privacy policy', '/policies#privacy'],
       ],
@@ -53,7 +52,11 @@ export default function Footer({ preview = false }: { preview?: boolean }) {
             <h2 id={id}>{title}</h2>
             <ul className="footer-links">
               {links.map(([label, href]) => (
-                <li key={label}><Link prefetch={false} href={href}>{label}</Link></li>
+                <li key={label}>
+                  {href.startsWith('/policies#')
+                    ? <a href={href}>{label}</a>
+                    : <Link prefetch={false} href={href}>{label}</Link>}
+                </li>
               ))}
             </ul>
           </nav>

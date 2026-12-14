@@ -164,6 +164,8 @@ export function InquiryForm({
           <CheckCircle2 size={28} aria-hidden="true"/>
           <h2>Inquiry saved. Check your inbox.</h2>
           <p>Confirm your email to send this inquiry to the builder.</p>
+          <p>This inquiry is for <strong>{product.title}</strong> by {product.builder}.</p>
+          <p>After confirming, open <Link prefetch={false} className="link" href="/workspace?tab=requests">My requests</Link> with the same email to track the inquiry.</p>
           <Link prefetch={false} className="button" href={projectPath}>Back to the project <ArrowRight size={16} aria-hidden="true"/></Link>
         </div> : <form method="post" onSubmit={send} className="form panel customer-form" aria-busy={busy}>
           {preview && <div className="samplebar inquiry-demo-start">
@@ -352,6 +354,7 @@ export function ReportForm({context}: {context: ReportContext}) {
             <CheckCircle2 size={28} aria-hidden="true"/>
             <h2>Thank you for speaking up.</h2>
             <p>Your report has been saved for review.</p>
+            {project&&<p>You reported <strong>{project.title}</strong>.</p>}
             {receipt.reference ? <p>Report reference <code>{receipt.reference}</code></p> : <p>The receipt reference is unavailable.</p>}
             <Link prefetch={false} href="/" className="button">Explore projects <ArrowRight size={16} aria-hidden="true"/></Link>
           </div>

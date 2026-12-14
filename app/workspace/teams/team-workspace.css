@@ -65,6 +65,57 @@
   min-height: 44px;
 }
 
+.team-workspace .team-role-visibility {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.team-workspace #team-received-invitations {
+  scroll-margin-top: calc(var(--nav-height, 80px) + 12px);
+}
+
+.paper-studio.team-workspace .team-attention a {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  color: var(--studio-ink);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.paper-studio.team-workspace .team-attention a:hover {
+  background: var(--studio-hover);
+}
+
+.paper-studio.team-workspace .team-attention a span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 14px;
+  min-width: 0;
+}
+
+.paper-studio.team-workspace .team-attention a strong {
+  font-size: 0.9375rem;
+  font-weight: 650;
+}
+
+.paper-studio.team-workspace .team-attention a small {
+  color: var(--studio-muted);
+  font-size: 0.8125rem;
+}
+
+.paper-studio.team-workspace .team-attention a svg {
+  flex: none;
+  color: var(--studio-blue);
+}
+
 .team-workspace .team-context .team-public-action {
   margin-inline-start: auto;
 }
@@ -137,9 +188,8 @@
     grid-template-columns: 44px minmax(0, 1fr);
   }
 
-  .team-workspace .team-context .team-badge {
+  .team-workspace .team-role-visibility {
     grid-column: 2;
-    justify-self: start;
   }
 
   .team-workspace .team-context .team-public-action {

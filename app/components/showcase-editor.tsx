@@ -5,7 +5,7 @@ import {AlertDialog,AlertDialogAction,AlertDialogCancel,AlertDialogContent,Alert
 import {Checkbox} from '@/components/ui/checkbox';
 import {Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle} from '@/components/ui/dialog';
 import {ApiError} from '@/lib/api';
-import type {Product} from '@/lib/catalog';
+import {label,type Product} from '@/lib/catalog';
 import CoverImageField from './cover-image-field';
 import FormErrors from './form-errors';
 import ShowcasePricingFields from './showcase-pricing-fields';
@@ -34,12 +34,14 @@ type Props={
   technologies:string[];
   formError:ApiError|null;
   error:string;
+  coverNeedsRetry?:boolean;
+  publication?:{live:boolean;revision?:string;visibility:string};
   privateAccess?:ReactNode;
   proofImages?:ReactNode;
   galleryDirty:boolean;
 };
 
-export default function ShowcaseEditor({edit,onEdit,onSave,onClose,onProfile,onRestoreFocus,busy,blocked,categories,technologies,formError,error,privateAccess,proofImages,galleryDirty}:Props){
+export default function ShowcaseEditor({edit,onEdit,onSave,onClose,onProfile,onRestoreFocus,busy,blocked,categories,technologies,formError,error,coverNeedsRetry,publication,privateAccess,proofImages,galleryDirty}:Props){
   const id=useId();
   const sectionIds={details:id+'-details',proof:id+'-proof',publishing:id+'-publishing'};
   const [section,setSection]=useState<EditorSection>('details');
@@ -123,7 +125,7 @@ export default function ShowcaseEditor({edit,onEdit,onSave,onClose,onProfile,onR
     <DialogContent className="workspace-dialog showcase-draft-dialog" onCloseAutoFocus={event=>{event.preventDefault();onRestoreFocus();}}>
       <DialogHeader className="showcase-draft-heading">
         <DialogTitle>{edit.id?'Edit showcase':'Create a showcase'}</DialogTitle>
-        <DialogDescription>{edit.approvalStatus==='APPROVED'?'Your approved showcase stays visible while changes are reviewed.':'Save a draft now. Submit it for review when it’s ready.'}</DialogDescription>
+        <DialogDescription>{publication?.live?'Visitors see the approved version while you prepare this update.':'Save a draft now. Submit it for review when it’s ready.'}</DialogDescription>
       </DialogHeader>
       <div className="showcase-draft-body">
         <nav className="showcase-draft-nav" aria-label="Showcase sections">
@@ -131,9 +133,19 @@ export default function ShowcaseEditor({edit,onEdit,onSave,onClose,onProfile,onR
           <div className="showcase-publish-guide"><strong>How it goes live</strong><p>Save your draft, submit it for review, then activate the approved showcase.</p></div>
         </nav>
         <div className="showcase-draft-scroll" ref={scroll}>
+          {publication&&<dl className="showcase-editor-state" aria-label="Showcase versions">
+            <div><dt>{publication.live?'Published version':'Visibility'}</dt><dd>{publication.live?'Visible in Explore':publication.visibility!=='PUBLIC'?'Private showcase':'Visible in your workspace'}</dd></div>
+            <div><dt>{publication.live?'Update':'Review status'}</dt><dd>{publication.revision==='PENDING_REVIEW'?'In review':label(publication.revision??'DRAFT')}</dd></div>
+          </dl>}
           {formError&&<FormErrors error={formError} prefix="edit-" onField={focusError}/>}
           {formError?.code==='BUILDER_APPROVAL_REQUIRED'&&<button type="button" className="button" onClick={()=>requestClose(onProfile)}>Open builder profile</button>}
-          {error&&!formError&&<p className="error" role="alert">{error}</p>}
+          {error&&!formError&&<div className="error">
+            <p role="alert">{error}</p>
+            {coverNeedsRetry&&<button type="button" className="button" onClick={()=>{
+              changeSection('proof');
+              requestAnimationFrame(()=>form.current?.querySelector<HTMLInputElement>('input[name="cover"]')?.focus());
+            }}>Check preview upload</button>}
+          </div>}
           {nativeError&&<p className="error" role="alert" id={id+'-invalid'}>{nativeError.message}</p>}
           <form className="form" id={id+'-form'} ref={form} noValidate onSubmit={submit} onChange={event=>{
             const control=event.target;
@@ -158,8 +170,16 @@ export default function ShowcaseEditor({edit,onEdit,onSave,onClose,onProfile,onR
             </section>
             <section className="showcase-draft-section" id={sectionIds.proof} data-showcase-section="proof" hidden={section!=='proof'}>
               <h3>Project proof</h3>
-              <p className="muted">Show the software in use with a screenshot, video, or working demo.</p>
+              <p className="muted">Upload an image or video to show on your showcase card.</p>
               <CoverImageField imageUrl={edit.imageUrl} videoUrl={edit.previewVideoUrl} disabled={busy}/>
+              <details className="showcase-optional-links">
+                <summary>What visitors can open</summary>
+                <dl className="showcase-proof-options">
+                  <div><dt>Preview image or video</dt><dd>Appears on the showcase card.</dd></div>
+                  <div><dt>Downloadable source</dt><dd>Link to a repository below or submit a component ZIP in Components &amp; slots.</dd></div>
+                  <div><dt>Hosted demo</dt><dd>Add a live link below or submit a built static frontend in Hosted frontend demos.</dd></div>
+                </dl>
+              </details>
               <details className="showcase-optional-links">
                 <summary>Optional links</summary>
                 <div className="showcase-link-fields">{links.map(([field,title])=><div className="showcase-field" key={field}>

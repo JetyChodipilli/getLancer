@@ -38,9 +38,14 @@ export default function ComponentDraftEditor({ entry, busy, error, onSave, demo 
   return <form className="form" onSubmit={next} aria-busy={busy}>
     <div className="draft-dialog-fields" ref={fields}>
       {demo && <p className="kit-notice">This preview saves sample recipe drafts only. Uploading your own ZIP requires a connected builder account.</p>}
+      {entry&&<p className="kit-notice">
+        <strong>{entry.published?'Published version':entry.status==='PENDING'?'In review':'Draft'}</strong>
+        {' · '}{entry.published?'An approved version is visible to visitors. Save edits as a new draft.':entry.status==='PENDING'?'The submitted version is awaiting review.':'Visitors see this version after review and publication.'}
+      </p>}
       <ol className="draft-steps" aria-label="Draft steps"><li aria-current={step === 0 ? 'step' : undefined}>1 · Component details</li><li aria-current={step === 1 ? 'step' : undefined}>2 · Contribution & rights</li></ol>
       <fieldset hidden={step !== 0} disabled={busy} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
         {!demo&&<CoverImageField imageUrl={entry?.coverUrl} videoUrl={entry?.previewVideoUrl} disabled={busy}/>}
+        <p className="muted">A cover appears on the component card. To provide downloadable source, choose a source ZIP in the next step.</p>
         <label htmlFor="recipeSlug">Base component</label><select id="recipeSlug" {...invalid("recipeSlug")} name="recipeSlug" value={recipe} onChange={e => setRecipe(e.target.value)} disabled={!!(entry?.published || entry?.uploaded)}>{componentSeeds.map(c => <option key={c.slug} value={c.slug}>{c.title}</option>)}</select>{fieldError("recipeSlug")}{(entry?.published || entry?.uploaded)&&<input type="hidden" name="recipeSlug" value={recipe}/>}
         {base && <p className="draft-summary"><strong>{base.title}</strong><span>{base.summary}</span><small>Free source · MIT · {base.framework}</small></p>}
         <label htmlFor="title">Component title</label><input id="title" {...invalid("title")} ref={title} name="title" defaultValue={entry?.title} required={step === 0} minLength={3} maxLength={100} />{fieldError("title")}

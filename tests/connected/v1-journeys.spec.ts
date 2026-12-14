@@ -118,7 +118,7 @@ async function confirmation(page:Page,email:string,consumed:Set<string>,heading:
  await expect(page.getByRole('heading',{name:heading,exact:true})).toBeVisible();
  await expect(page).toHaveURL(/\/confirm$/); // The app removes the bearer token from the address bar.
  await mutation(page,'/auth/confirm',()=>page.getByRole('button',{name:'Confirm',exact:true}).click());
- await expect(page.getByRole('status')).toHaveText('Your response has been recorded.');
+ await expect(page.getByRole('status')).toHaveText(heading==='Confirm your email'?'Your email is verified. You can now continue to your workspace.':'Your response has been recorded.');
 }
 async function moderationTool(page:Page,tool:'Review queue'|'Report triage'){
  const sections=page.getByRole('tablist',{name:'Control center sections'});

@@ -199,6 +199,21 @@ test('a new uploaded showcase opens Drafts & review with submission available',a
  await expect(page.getByRole('status').filter({hasText:'Preview uploaded.'})).toBeVisible();
 });
 
+test('published showcase and draft update have distinct editing and proof context',async({page})=>{
+ await mount(page);
+ await respond(page,'/api/v1/me',user(A));
+ await records(page,A,'ACTIVE',first(),first([{...proofProduct,approvalStatus:'APPROVED',lifecycleStatus:'ACTIVE',visibility:'PUBLIC',draftStatus:'DRAFT'}]));
+ await expect(page.getByText('Visitors continue to see the published version.',{exact:false})).toBeVisible();
+ await page.getByRole('button',{name:'Edit showcase',exact:true}).click();
+ const dialog=page.getByRole('dialog',{name:'Edit showcase'});
+ await expect(dialog.getByText('Visible in Explore',{exact:true})).toBeVisible();
+ await expect(dialog.getByText('Draft',{exact:true})).toBeVisible();
+ await dialog.getByRole('button',{name:'Proof',exact:true}).click();
+ await dialog.getByText('What visitors can open',{exact:true}).click();
+ await expect(dialog.getByText('Downloadable source',{exact:true})).toBeVisible();
+ await expect(dialog.getByText('Hosted demo',{exact:true})).toBeVisible();
+});
+
 test('an approved inactive showcase explains that activation is required for discovery',async({page})=>{
  await mount(page);
  await load(page);
