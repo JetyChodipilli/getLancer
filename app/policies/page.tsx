@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { backendOrigin } from '@/lib/server';
+import PolicyAnchor from './policy-anchor';
 import './policies.css';
 
 const policySections = [
@@ -55,5 +56,6 @@ export default async function Page() {
     {([['support', 'Support'], ['privacy', 'Privacy requests'], ['copyright', 'Copyright complaints']] as const).map(([key, label]) => contacts[key] && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contacts[key]) ? <p key={key}>{label}: <a href={'mailto:' + contacts[key]}>{contacts[key]}</a></p> : null)}
     <p>You can export your account data and request closure from <Link href="/workspace?tab=account">Account settings</Link>. Closure immediately removes public visibility and account access. Financial, license, engagement and moderation records follow the approved retention policy and privacy review process.</p>
     <p>Signed-in members can review moderation decisions and submit an appeal from Account settings. Suspended members can use the public report form or the configured support contact and identify the original decision. Do not include passwords or confidential files.</p>
+    <PolicyAnchor sectionIds={policySections.map(([id]) => id)} />
   </main>;
 }

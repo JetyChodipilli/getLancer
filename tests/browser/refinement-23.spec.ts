@@ -32,3 +32,18 @@ test('Help connects each task to the corresponding workspace or policy', async (
   await expect(page).toHaveURL(/\/policies#terms$/);
   await expect(page.getByRole('heading', {name: 'Project agreements and payments', exact: true})).toBeInViewport();
 });
+
+test('direct policy links reach their streamed section and retain native section history', async ({page}) => {
+  await page.goto('/policies#privacy');
+  await expect(page.getByRole('heading', {name: 'Privacy', exact: true})).toBeInViewport();
+  const contents = page.getByRole('navigation', {name: 'On this page', exact: true});
+  await contents.getByRole('link', {name: 'Reports and appeals', exact: true}).click();
+  await expect(page).toHaveURL(/\/policies#reports$/);
+  await expect(page.getByRole('heading', {name: 'Reports and appeals', exact: true})).toBeInViewport();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/policies#privacy$/);
+  await expect(page.getByRole('heading', {name: 'Privacy', exact: true})).toBeInViewport();
+  await page.goForward();
+  await expect(page).toHaveURL(/\/policies#reports$/);
+  await expect(page.getByRole('heading', {name: 'Reports and appeals', exact: true})).toBeInViewport();
+});
