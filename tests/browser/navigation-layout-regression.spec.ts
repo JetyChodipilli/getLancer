@@ -34,7 +34,8 @@ test('workspace pointer menus close off the navbar and keep the current area dis
   const clients = nav.getByRole('button', {name: 'Clients', exact: true});
   const trust = nav.getByRole('button', {name: 'Trust', exact: true});
   const panel = nav.getByRole('region', {name: 'Clients tools', exact: true});
-  await expect(teams).toHaveAttribute('aria-current', 'page');
+  await expect(teams).toHaveAttribute('aria-current', 'location');
+  await expect(teams).toHaveAccessibleDescription('Team activity');
   await expect(teams).toHaveCSS('text-decoration-line', 'underline');
   await expect(teams).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
 
@@ -44,7 +45,7 @@ test('workspace pointer menus close off the navbar and keep the current area dis
   await expect(clients).toHaveAttribute('aria-expanded', 'true');
   await expect(clients).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await expect(teams).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-  await expect(teams).toHaveAttribute('aria-current', 'page');
+  await expect(teams).toHaveAttribute('aria-current', 'location');
   await expect(teams).toHaveCSS('text-decoration-line', 'none');
   await expect(teams).toHaveCSS('color', await trust.evaluate(node => getComputedStyle(node).color));
 

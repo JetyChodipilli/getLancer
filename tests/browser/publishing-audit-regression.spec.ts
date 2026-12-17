@@ -6,8 +6,10 @@ const image={id:'current-image',url:'/image.png',alt:'Current server description
 async function render(page:Page,component:'proof'|'templates'){
  const entry=component==='proof'?`import Component from './app/components/proof-editor';const props={product:${JSON.stringify(product)},onChange:()=>{window.proofChanges=(window.proofChanges||0)+1;}};function Harness(){const [open,setOpen]=useState(true);return <><button onClick={()=>setOpen(false)}>Close proof editor</button>{open&&<Component {...props}/>}</>}`:`import Component from './app/components/template-workspace';function Harness(){return <Component/>;}`;
  const result=await build({stdin:{contents:`import {useState} from 'react';import {createRoot} from 'react-dom/client';${entry}createRoot(document.getElementById('root')).render(<Harness/>);`,resolveDir:process.cwd(),loader:'tsx'},bundle:true,write:false,format:'iife',jsx:'automatic',loader:{'.css':'empty'},define:{'process.env.NODE_ENV':'"production"'},plugins:[{name:'fixture-link',setup(plugin){plugin.onResolve({filter:/^next\/link$/},()=>({path:'link',namespace:'fixture'}));plugin.onLoad({filter:/.*/,namespace:'fixture'},()=>({contents:'export default function Link({href,children,...props}){return <a href={href} {...props}>{children}</a>}',loader:'jsx',resolveDir:process.cwd()}));}}]});
- await page.route('**/publishing-audit-fixture',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><html lang="en"><head><title>Publishing recovery</title></head><body><div id="root"></div></body></html>'}));
- await page.goto('/publishing-audit-fixture');await page.addScriptTag({content:result.outputFiles[0].text});
+ const pathname = component === 'templates' ? '/workspace/templates' : '/publishing-audit-fixture';
+ await page.route('**'+pathname,route=>route.fulfill({contentType:'text/html',body:'<!doctype html><html lang="en"><head><title>Publishing recovery</title></head><body><div id="root"></div></body></html>'}));
+ await page.goto(pathname);
+ await page.addScriptTag({content:result.outputFiles[0].text});
 }
 
 test('proof opens with current server images and retains a failed description edit for retry',async({page})=>{
