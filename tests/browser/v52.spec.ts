@@ -33,7 +33,10 @@ for(const width of [320,390,768,1024,1440])test('operator evidence stays readabl
  await expect(page.getByRole('heading',{name:'Independent activation gates',exact:true})).toBeVisible();await expect(page.locator('.operations-lanes article').first()).toContainText('No current isolated production provider certification.');await expect(page.locator('.operations-lanes article').last()).toContainText('Merchant LIVE verification remains unmet');
  await expect(page.locator('.operations-runtime').first()).toContainText('87.50%');await expect(page.locator('.operations-runtime').first()).toContainText('80.00%');await expect(page.getByText('No eligible observations',{exact:true})).toBeVisible();
  const filter=page.getByLabel('Observation mode',{exact:true});await filter.focus();await expect(filter).toBeFocused();expect(Number(await filter.evaluate(element=>getComputedStyle(element).fontSize.replace('px','')))).toBeGreaterThanOrEqual(16);expect((await filter.boundingBox())!.height).toBeGreaterThanOrEqual(44);
- await filter.selectOption('TEST');await expect(page.locator('.operations-funnels article')).toHaveCount(1);await expect(page.locator('.operations-funnels article')).toContainText('test · Version source-2');await reflow(page);await scan(page);
+ await filter.selectOption('TEST');await expect(page.locator('.operations-funnels article')).toHaveCount(1);await expect(page.locator('.operations-funnels article')).toContainText('test · Version source-2');
+ // Focusing the filter scrolls the evidence links past the sticky header.
+ await expect(filter).toBeInViewport({ratio:1});
+ await reflow(page);await scan(page);
  expect((await page.getByRole('button',{name:'Refresh operations',exact:true}).boundingBox())!.height).toBeGreaterThanOrEqual(44);expect(fixture.mutations).toEqual([]);
  if(info.project.name==='desktop')await info.attach('v52-operations-'+width,{body:await page.screenshot({fullPage:true,animations:'disabled'}),contentType:'image/png'});
 });

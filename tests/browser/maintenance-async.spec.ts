@@ -53,11 +53,14 @@ test('a valid maintenance UUID deep link still opens its authorized agreement',a
 async function chooseAgreement(page:Page,title:string,id:string){
  const list=page.getByRole('navigation',{name:'Care agreements',exact:true});
  const selector=list.getByRole('combobox',{name:'Care agreement',exact:true});
+ const button=list.getByRole('button',{name:new RegExp(title)});
+ // The chooser is hidden from assistive technology while the dialog closes.
+ await expect(selector.or(button)).toBeVisible();
  if(await selector.isVisible()){
   if(await selector.inputValue()===id)await page.reload({waitUntil:'domcontentloaded'});
   else await selector.selectOption(id);
  }else{
-  await list.getByRole('button',{name:new RegExp(title)}).click();
+  await button.click();
  }
  await expect(page.getByRole('heading',{name:title,exact:true})).toBeVisible();
 }
