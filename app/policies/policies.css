@@ -35,3 +35,35 @@ main.wrap.policies-page {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+.policy-contents {
+  margin-block: 24px 8px;
+  padding: 14px clamp(12px, 3vw, 24px);
+  border: 1px solid var(--paper-line);
+  border-radius: var(--paper-radius-control);
+  background: var(--paper-surface);
+}
+
+.policy-contents h2 {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+
+.policy-contents ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  column-gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.policy-contents a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-block: 6px;
+  color: var(--paper-action);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

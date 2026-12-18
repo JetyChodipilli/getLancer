@@ -80,7 +80,7 @@ test('source-only eighteen-lab catalogue filters with native keyboard controls a
   const effects = await noExecution(page); await index(page); await page.goto('/labs/scenarios');
   await expect(page.locator('#scenario-inspector-heading')).toHaveText('Browser fixture Java cache');
   await expect(page.locator('.scenario-lab-card')).toHaveCount(18); await expect(page.locator('.scenario-lab-card').getByText('Source only', {exact: true})).toHaveCount(18);
-  await expect(page.getByText('Hosted runtime unavailable', {exact: true})).toHaveCount(2);
+  await expect(page.getByText('Hosted runtime unavailable', {exact: true})).toHaveCount(1);
   const language = page.getByLabel('Language', {exact: true}); await language.focus(); await expect(language).toBeFocused();
   expect(await language.evaluate(node => getComputedStyle(node).fontSize)).toBe('16px'); expect((await language.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   expect(await language.evaluate(node => getComputedStyle(node).outlineStyle)).not.toBe('none');

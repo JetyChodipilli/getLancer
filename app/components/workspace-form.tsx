@@ -4,6 +4,12 @@ import {CheckCircle2,CircleAlert} from 'lucide-react';
 import FormScrollButtons from './form-scroll-buttons';
 const FieldErrors=createContext<Record<string,string>>({});
 const limits:Record<string,[number,number]>={name:[2,120],summary:[10,3000],availability:[1,60],projectRange:[0,200],message:[1,3000],title:[2,120],description:[10,5000],skills:[0,500],compensationBand:[0,200],budget:[0,200],timeline:[0,200],projectLabel:[0,200],note:[0,3000],reason:[10,3000]};
+type FormControl=HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement;
+type FormFailure={message:string;fields:Record<string,string>;issues:{name:string;label:string;message:string;linked:boolean}[]};
+
+function findControl(form:HTMLFormElement|null,name:string){
+ return Array.from(form?.querySelectorAll<FormControl>('input,select,textarea')??[]).find(control=>control.name===name);
+}
 
 export function Field({name,label,value='',type='text',options,required=true,minLength,maxLength,hint}:{name:string;label:string;value?:string|number|readonly string[]|null;type?:string;options?:{value:string;label:string}[];required?:boolean;minLength?:number;maxLength?:number;hint?:string}){
  const id=useId(),error=useContext(FieldErrors)[name],range=limits[name];
@@ -21,30 +27,50 @@ export function TeamForm({children,onSave,label='Save changes',busy=false,pendin
  const waitingLabel=pendingLabel??(isSave?'Saving…':'Please wait…');
  const waitingMessage=pendingMessage??(isSave?'Saving your changes…':'Waiting for confirmation…');
  const confirmedMessage=successMessage??(isSave?'Changes saved.':'Request confirmed.');
- const [error,setError]=useState(''),[fields,setFields]=useState<Record<string,string>>({}),[pending,setPending]=useState(false),[completed,setCompleted]=useState(false);
+ const [failure,setFailure]=useState<FormFailure|null>(null),[pending,setPending]=useState(false),[completed,setCompleted]=useState(false);
  const summary=useRef<HTMLDivElement>(null),formRef=useRef<HTMLFormElement>(null),focusError=useRef(false),inFlight=useRef(false);
  const scrollRegion=useRef<HTMLDivElement>(null);
  useEffect(()=>{
-  if(!error||!focusError.current||pending||busy)return;
+  if(!failure||!focusError.current||pending||busy)return;
   focusError.current=false;summary.current?.focus();
- },[error,fields,pending,busy]);
- function focusField(name:string){
-  Array.from(formRef.current?.querySelectorAll<HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement>('input,select,textarea')||[]).find(input=>input.name===name)?.focus();
+ },[failure,pending,busy]);
+ function showFailure(form:HTMLFormElement,message:string,fields:Record<string,string>){
+  const issues=Object.entries(fields).map(([name,message])=>{
+   const control=findControl(form,name);
+   const label=control?.getAttribute('aria-label')||control?.labels?.[0]?.textContent?.trim()||name.replace(/([a-z])([A-Z])/g,'$1 $2');
+   return {name,label,message,linked:Boolean(control)};
+  });
+  focusError.current=true;
+  setFailure({message,fields,issues});
  }
  async function submit(e:FormEvent<HTMLFormElement>){
   e.preventDefault();if(inFlight.current||busy)return;
-  const data=Object.fromEntries([...new FormData(e.currentTarget)].map(([key,value])=>[key,String(value)]));
-  inFlight.current=true;focusError.current=false;setError('');setFields({});setCompleted(false);setPending(true);
+  const form=e.currentTarget;
+  setCompleted(false);
+  if(!form.checkValidity()){
+   const invalid=Array.from(form.querySelectorAll<FormControl>('input:invalid,select:invalid,textarea:invalid'));
+   const fields=Object.fromEntries(invalid.filter(control=>control.name).map(control=>[control.name,control.validationMessage]));
+   showFailure(form,'Correct the marked fields before continuing.',fields);
+   return;
+  }
+  const data=Object.fromEntries([...new FormData(form)].map(([key,value])=>[key,String(value)]));
+  inFlight.current=true;focusError.current=false;setFailure(null);setPending(true);
   try{const result=await onSave(data);if(result!==false)setCompleted(true);}
   catch(problem){
    const failure:Error&{fieldErrors?:Record<string,string>}=problem instanceof Error?problem:new Error('This action could not be confirmed. Refresh the current record before retrying.');
-   focusError.current=true;setError(failure.message||'This action could not be confirmed. Refresh the current record before retrying.');setFields(failure.fieldErrors||{});
+   showFailure(form,failure.message||'This action could not be confirmed. Refresh the current record before retrying.',failure.fieldErrors||{});
   }finally{inFlight.current=false;setPending(false);}
  }
  const actions=<div className="team-form-actions">{scrollFields&&<FormScrollButtons fields={scrollRegion}/>}<button type="submit" className="button primary" disabled={pending||busy}>{pending?waitingLabel:label}</button><span className="team-form-status" role="status" aria-live="polite" aria-atomic="true">{pending?waitingMessage:completed&&confirmedMessage?<><CheckCircle2 size={16} aria-hidden="true"/>{confirmedMessage}</>:''}</span></div>;
  const fieldsGroup=<fieldset disabled={pending||busy}>{children}{!scrollFields&&actions}</fieldset>;
- return <FieldErrors.Provider value={fields}><form ref={formRef} className="team-form" aria-busy={pending||busy} onSubmit={submit} onChange={()=>setCompleted(false)}>
-  {error&&<div ref={summary} tabIndex={-1} role="alert" className="error form-error-summary"><div className="feedback-heading"><CircleAlert size={20} aria-hidden="true"/><strong>{Object.keys(fields).length?'Check these details':'This action needs your attention'}</strong></div><p>{error}</p>{Object.entries(fields).length>0&&<ul>{Object.entries(fields).map(([name,message])=><li key={name}><button type="button" className="error-field-link" onClick={()=>focusField(name)}>{name.replace(/([a-z])([A-Z])/g,'$1 $2')}: {message}</button></li>)}</ul>}</div>}
+ return <FieldErrors.Provider value={failure?.fields??{}}><form ref={formRef} className="team-form" aria-busy={pending||busy} noValidate onSubmit={submit} onChange={()=>setCompleted(false)}>
+  {failure&&<div ref={summary} tabIndex={-1} role="alert" className="error form-error-summary">
+   <div className="feedback-heading"><CircleAlert size={20} aria-hidden="true"/><strong>{failure.issues.length?'Check these details':'This action needs your attention'}</strong></div>
+   <p>{failure.message}</p>
+   {failure.issues.length>0&&<ul>{failure.issues.map(({name,label,message,linked})=><li key={name}>{linked
+    ?<button type="button" className="error-field-link" onClick={()=>findControl(formRef.current,name)?.focus()}>{label}: {message}</button>
+    :<>{label}: {message}</>}</li>)}</ul>}
+  </div>}
   {scrollFields?<div className="team-form-scroll-fields" ref={scrollRegion}>{fieldsGroup}</div>:fieldsGroup}
   {scrollFields&&actions}
  </form></FieldErrors.Provider>;

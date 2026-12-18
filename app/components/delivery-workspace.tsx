@@ -37,6 +37,26 @@ const records=<T,>(value:T[]|{items:T[]}):T[]=>Array.isArray(value)?value:value.
 const engagementRequest=async(path:string,init?:RequestInit)=>engagementPage(await api(path,init));
 const confirmedPaid=(payment:PaymentSummary|undefined)=>!!payment&&payment.status==='CAPTURED'&&payment.refundedMinor===0;
 const milestonePayment=(payments:PaymentSummary[],id:string)=>payments.find(p=>p.milestoneId===id&&confirmedPaid(p))||payments.find(p=>p.milestoneId===id&&['CREATING','UNKNOWN','ORDER_CREATED','AUTHORIZED','DISPUTED'].includes(p.status))||payments.filter(p=>p.milestoneId===id).at(-1);
+const uncertainPaymentStatuses=['CREATING','UNKNOWN'];
+const heldPaymentStatuses=['PARTIALLY_REFUNDED','REFUNDED','DISPUTED'];
+
+function milestoneNextStep(status:string,side:Engagement['side'],active:boolean,demo:boolean,config:PaymentConfig,payment?:PaymentSummary){
+ if(!active)return;
+ if(status==='SUBMITTED')return side==='BUYER'
+  ?'The buyer can accept the deliverable or request a revision. Acceptance is required before checkout.'
+  :'Awaiting the buyer’s review. Checkout requires the buyer’s acceptance.';
+ if(status!=='ACCEPTED')return 'The seller submits the deliverable for buyer review. Checkout opens after acceptance.';
+ if(confirmedPaid(payment))return;
+ if(payment&&heldPaymentStatuses.includes(payment.status))return 'An operator must review this payment before another checkout. The provider handles refunds and transfer reversals.';
+ if(payment&&uncertainPaymentStatuses.includes(payment.status))return 'The order is unconfirmed. Use the payment record ID to ask an operator to reconcile it before trying again.';
+ if(!demo&&!config.enabled)return config.reason||'The milestone is accepted. Payment collection is currently unavailable.';
+ if(payment&&['ORDER_CREATED','AUTHORIZED'].includes(payment.status))return side==='BUYER'
+  ?'A checkout already exists. Refresh provider status if you completed it before resuming.'
+  :'A buyer checkout exists. Payment status updates after provider confirmation.';
+ if(side==='SELLER')return 'Accepted by the buyer. Awaiting buyer payment.';
+ return demo?'The milestone is accepted. The buyer can simulate payment.':'The buyer can start checkout once the seller’s linked payment account is ready.';
+}
+
 function actionAvailable(record:EngagementDetail|null,dialog:string){
  if(!dialog||dialog==='source')return true;if(!record)return false;
  const [action,id]=dialog.split(':'),proposal=record.proposals.slice().sort((a,b)=>b.revision-a.revision)[0];
@@ -230,20 +250,77 @@ export default function DeliveryWorkspace({demo=false}:{demo?:boolean}){
       </TabsContent>
       <TabsContent value="milestones" className="delivery-tab-panel">
         {!detail.milestones.length&&<Empty title="No agreed milestones yet" description="Milestones appear here after both parties agree to a proposal."/>}
-        {!!detail.milestones.length&&<section className="delivery-section delivery-milestones"><div className="delivery-section-head"><div><p className="delivery-kicker">Deliver · review · pay</p><h2>Milestones</h2></div><span className="delivery-small">{completed} of {detail.milestones.length} milestones accepted</span></div>{!demo&&<p className="delivery-notice">{config.enabled?config.mode==='test'?'Razorpay test mode is active. Provider test payments do not move real money.':'Payments use Razorpay. Available UPI apps, cards and other methods depend on your device and the merchant account.':config.reason||'Payment collection is not configured. Accepted deliverables remain recorded; payment is unavailable.'}</p>}{detail.milestones.map((m,index)=>{const payment=milestonePayment(payments,m.id),paid=confirmedPaid(payment),pending=payment&&['CREATING','UNKNOWN','ORDER_CREATED','AUTHORIZED'].includes(payment.status);return <article className="delivery-milestone" data-testid="delivery-milestone" key={m.id}><div className="delivery-milestone-heading"><span className="delivery-step" aria-hidden="true">{index+1}</span><div><h3>{m.title}</h3><p>{m.description}</p></div><Badge status={m.status}/></div><div className="delivery-milestone-facts"><strong>{inr(m.amountMinor)}</strong><span><Clock3 size={14} aria-hidden="true"/>Due {date(m.dueDate)}</span></div>{m.deliveryNote&&<div className="delivery-submission"><strong>Seller’s delivery note</strong><p>{m.deliveryNote}</p>{m.deliveryUrl&&/^https:\/\//i.test(m.deliveryUrl)&&<ExternalLink className="link" href={m.deliveryUrl} target="_blank" rel="noopener noreferrer">Open deliverable <ArrowUpRight size={14} aria-hidden="true"/></ExternalLink>}</div>}{payment&&<div className="delivery-payment-record"><span className={paid?'delivery-payment-confirmed':''}>{paid?<CheckCircle2 size={16} aria-hidden="true"/>:<Clock3 size={16} aria-hidden="true"/>}{demo?'Simulated payment · ':payment.mode==='test'?'Test payment — no real money · ':''}{deliveryStatus(payment.status)} · {inr(payment.amountMinor)}</span>{payment.refundedMinor>0&&<span>Provider-confirmed refund: {inr(payment.refundedMinor)}</span>}<span>{demo?'Local sample status; no money moved.':'Transfer: '+deliveryStatus(payment.transferStatus||'Pending confirmation')+'. Capture does not confirm bank settlement.'}</span>{payment.orderId&&<span className="delivery-order-id">Order {payment.orderId}</span>}</div>}<div className="delivery-actions">{side==='SELLER'&&!blocked&&['PLANNED','REVISION_REQUESTED'].includes(m.status)&&<button className="button" disabled={busy} onClick={()=>{void milestoneAction(m.id,'start').catch(()=>{});}}>Start milestone</button>}{side==='SELLER'&&!blocked&&m.status==='IN_PROGRESS'&&<button className="button primary" disabled={busy} onClick={event=>showDialog('submit:'+m.id,event.currentTarget)}>Submit deliverable</button>}{side==='BUYER'&&!blocked&&m.status==='SUBMITTED'&&<><button className="button primary" disabled={busy} onClick={event=>showDialog('accept-milestone:'+m.id,event.currentTarget)}>Accept deliverable</button><button className="button" disabled={busy} onClick={event=>showDialog('revision:'+m.id,event.currentTarget)}>Request revision</button></>}{side==='BUYER'&&!blocked&&m.status==='ACCEPTED'&&!paid&&!(payment&&['PARTIALLY_REFUNDED','REFUNDED','DISPUTED'].includes(payment.status))&&<button className="button primary" disabled={busy||(!demo&&!config.enabled)||!!(payment&&['CREATING','UNKNOWN'].includes(payment.status))} onClick={()=>pay(m.id)}>{demo?'Simulate confirmed payment':pending?'Resume Razorpay checkout':'Pay with Razorpay'}</button>}{side==='BUYER'&&!demo&&payment&&<button className="button" disabled={busy} onClick={()=>{void reconcile(payment.id).catch(()=>{});}}>Refresh provider status</button>}{side==='SELLER'&&m.status==='SUBMITTED'&&<span className="delivery-small">Awaiting the buyer’s review.</span>}{side==='SELLER'&&m.status==='ACCEPTED'&&!paid&&<span className="delivery-small">Accepted; awaiting buyer payment.</span>}</div>{payment&&['PARTIALLY_REFUNDED','REFUNDED','DISPUTED'].includes(payment.status)&&<p className="delivery-small">This payment requires operator review. Refresh the provider status; refunds and transfer reversals are handled through the provider dashboard.</p>}{pending&&<p className="delivery-small">A payment attempt already exists. Refresh its provider status after an interrupted checkout. An uncertain order must be reconciled by the operator before another order is created.</p>}</article>;})}</section>}
+        {!!detail.milestones.length&&<section className="delivery-section delivery-milestones">
+          <div className="delivery-section-head">
+            <div><p className="delivery-kicker">Deliver · review · pay</p><h2>Milestones</h2></div>
+            <span className="delivery-small">{completed} of {detail.milestones.length} milestones accepted</span>
+          </div>
+          {!demo&&config.enabled&&<p className="delivery-notice">{config.mode==='test'
+            ?'Razorpay test mode is active. Provider test payments do not move real money.'
+            :'Payments use Razorpay. Available UPI apps, cards and other methods depend on your device and the merchant account.'}</p>}
+          {detail.milestones.map((m,index)=>{
+            const payment=milestonePayment(payments,m.id);
+            const active=detail.status==='ACTIVE';
+            const accepted=m.status==='ACCEPTED';
+            const paid=confirmedPaid(payment);
+            const held=!!payment&&heldPaymentStatuses.includes(payment.status);
+            const unconfirmed=!!payment&&uncertainPaymentStatuses.includes(payment.status);
+            const buyer=detail.side==='BUYER';
+            const showCheckout=buyer&&active&&accepted&&!paid&&!held;
+            const existingCheckout=unconfirmed||!!payment&&['ORDER_CREATED','AUTHORIZED'].includes(payment.status);
+            const nextStep=milestoneNextStep(m.status,detail.side,active,demo,config,payment);
+            const nextStepId=nextStep?'delivery-next-'+m.id:undefined;
+            return <article className="delivery-milestone" data-testid="delivery-milestone" key={m.id}>
+              <div className="delivery-milestone-heading">
+                <span className="delivery-step" aria-hidden="true">{index+1}</span>
+                <div><h3>{m.title}</h3><p>{m.description}</p></div>
+                <Badge status={m.status}/>
+              </div>
+              <div className="delivery-milestone-facts">
+                <strong>{inr(m.amountMinor)}</strong>
+                <span><Clock3 size={14} aria-hidden="true"/>Due {date(m.dueDate)}</span>
+              </div>
+              {m.deliveryNote&&<div className="delivery-submission">
+                <strong>Seller’s delivery note</strong>
+                <p>{m.deliveryNote}</p>
+                {m.deliveryUrl&&/^https:\/\//i.test(m.deliveryUrl)&&<ExternalLink className="link" href={m.deliveryUrl} target="_blank" rel="noopener noreferrer">Open deliverable <ArrowUpRight size={14} aria-hidden="true"/></ExternalLink>}
+              </div>}
+              {payment&&<PaymentRecord payment={payment} demo={demo}/>}
+              {(nextStep||buyer&&!demo&&payment)&&<div className="delivery-milestone-next">
+                {nextStep&&<p id={nextStepId} className="delivery-small">{nextStep}</p>}
+                <div className="delivery-actions">
+                  {!buyer&&active&&['PLANNED','REVISION_REQUESTED'].includes(m.status)&&<button className="button" aria-describedby={nextStepId} disabled={busy} onClick={()=>{void milestoneAction(m.id,'start').catch(()=>{});}}>Start milestone</button>}
+                  {!buyer&&active&&m.status==='IN_PROGRESS'&&<button className="button primary" aria-describedby={nextStepId} disabled={busy} onClick={event=>showDialog('submit:'+m.id,event.currentTarget)}>Submit deliverable</button>}
+                  {buyer&&active&&m.status==='SUBMITTED'&&<>
+                    <button className="button primary" aria-describedby={nextStepId} disabled={busy} onClick={event=>showDialog('accept-milestone:'+m.id,event.currentTarget)}>Accept deliverable</button>
+                    <button className="button" aria-describedby={nextStepId} disabled={busy} onClick={event=>showDialog('revision:'+m.id,event.currentTarget)}>Request revision</button>
+                  </>}
+                  {showCheckout&&<button className="button primary" aria-describedby={nextStepId} disabled={busy||(!demo&&!config.enabled)||unconfirmed} onClick={()=>pay(m.id)}>
+                    {demo?'Simulate confirmed payment':existingCheckout?'Resume Razorpay checkout':'Pay with Razorpay'}
+                  </button>}
+                  {buyer&&!demo&&payment&&<button className="button" aria-describedby={nextStepId} disabled={busy} onClick={()=>{void reconcile(payment.id).catch(()=>{});}}>Refresh provider status</button>}
+                </div>
+              </div>}
+            </article>;
+          })}
+        </section>}
         <section className="delivery-section delivery-completion"><div><h2>Project completion</h2><p>{detail.status==='COMPLETION_PENDING'?'The seller requested completion. The buyer can acknowledge the final handover.':detail.status==='COMPLETED'?'Final handover is acknowledged by both parties.':(demo?'Every sample milestone must be accepted and its payment simulated before both parties acknowledge completion.':'Every milestone must be accepted and confirmed paid in live mode before both parties acknowledge completion. Test payments do not complete a real project.')}</p></div>{!blocked&&side==='SELLER'&&detail.status==='ACTIVE'&&<button className="button primary" disabled={busy||!allPaid} onClick={event=>showDialog('completion',event.currentTarget)}>Request project completion</button>}{!blocked&&side==='BUYER'&&detail.status==='COMPLETION_PENDING'&&<button className="button primary" disabled={busy||!allPaid} onClick={event=>showDialog('completion',event.currentTarget)}>Confirm project completion</button>}{detail.status==='COMPLETED'&&<Link className="button" href={(demo?'/preview':'/workspace')+'/maintenance?engagementId='+detail.id}>{side==='SELLER'?'Create support offer':'View maintenance'}</Link>}{detail.status==='COMPLETION_PENDING'&&side==='SELLER'&&<span className="delivery-small">Awaiting the buyer’s completion acknowledgement.</span>}</section>
       </TabsContent>
       <TabsContent value="activity" className="delivery-tab-panel">
         <section className="delivery-section">
           <div className="delivery-section-head">
             <div><h2>Issues and activity</h2><p>Keep scope, delivery and payment concerns attached to this engagement.</p></div>
-            {!blocked&&<button className="button" disabled={busy} onClick={event=>showDialog('dispute',event.currentTarget)}>Raise a dispute</button>}
+            {!blocked&&<div className="delivery-issue-action">
+              <p id="delivery-dispute-effect" className="delivery-small">An administrator reviews the concern. Checkout and completion pause while the dispute is open.</p>
+              <button className="button" aria-describedby="delivery-dispute-effect" disabled={busy} onClick={event=>showDialog('dispute',event.currentTarget)}>Raise a dispute</button>
+            </div>}
           </div>
           {detail.disputes.map(dispute=><article className="delivery-dispute" key={dispute.id}>
-            <div className="delivery-section-head"><strong>Dispute</strong><Badge status={dispute.status}/></div>
+            <div className="delivery-section-head"><h3>Dispute</h3><Badge status={dispute.status}/></div>
             <p>{dispute.reason}</p>
+            {dispute.status==='OPEN'&&<p className="delivery-small">Awaiting an administrator’s resolution.</p>}
             {dispute.resolution&&<p>Resolution: {deliveryStatus(dispute.resolution)}</p>}
-            <span className="delivery-small">Recorded {date(dispute.createdAt)}. A dispute is not a refund.</span>
+            <p className="delivery-small">Recorded <time dateTime={dispute.createdAt}>{date(dispute.createdAt)}</time>. Refund status is in the milestone payment record.</p>
           </article>)}
           <h3>Engagement activity ({detail.activity.length})</h3>
           {detail.activity.length?<ol className="delivery-activity">
@@ -259,8 +336,8 @@ export default function DeliveryWorkspace({demo=false}:{demo?:boolean}){
   <Dialog open={!!dialog} onOpenChange={open=>{if(!open&&!busy)setDialog('');}}><DialogContent className="workspace-dialog delivery-dialog" onCloseAutoFocus={event=>{
     const target=opener.current?.isConnected?opener.current:sectionTabs.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]');
     opener.current=null;
-    if(target){event.preventDefault();target.focus();}
-  }}><DialogHeader><DialogTitle>{dialog==='source'?'Create an engagement':dialog==='proposal'?'Prepare a proposal':dialog==='send'?'Consent and send proposal':dialog==='accept-proposal'?'Consent and accept proposal':dialog==='withdraw'?'Withdraw this proposal?':dialog==='reject'?'Reject this proposal?':dialog.startsWith('submit:')?'Submit this deliverable':dialog.startsWith('revision:')?'Request a delivery revision':dialog.startsWith('accept-milestone:')?'Accept this deliverable?':dialog==='completion'?(side==='SELLER'?'Request project completion?':'Confirm project completion?'):'Raise a project dispute'}</DialogTitle><DialogDescription>{dialog==='source'?'Use a qualified inquiry or an open private business request with a current eligible candidate.':dialog==='proposal'?'Amounts are in INR. The accepted scope and milestones become immutable.':dialog==='send'||dialog==='accept-proposal'?'Read the scope, commercial terms and milestone amounts before recording your explicit consent.':dialog==='dispute'?'This pauses new checkout and completion until an administrator records a resolution. It does not issue a refund.':dialog.startsWith('accept-milestone:')?'Accepting records your approval of this deliverable and makes its agreed payment available.':'This action is recorded in the private engagement history.'}</DialogDescription></DialogHeader>
+    if(target){event.preventDefault();target.focus({preventScroll:true});}
+  }}><DialogHeader><DialogTitle>{dialog==='source'?'Create an engagement':dialog==='proposal'?'Prepare a proposal':dialog==='send'?'Consent and send proposal':dialog==='accept-proposal'?'Consent and accept proposal':dialog==='withdraw'?'Withdraw this proposal?':dialog==='reject'?'Reject this proposal?':dialog.startsWith('submit:')?'Submit this deliverable':dialog.startsWith('revision:')?'Request a delivery revision':dialog.startsWith('accept-milestone:')?'Accept this deliverable?':dialog==='completion'?(side==='SELLER'?'Request project completion?':'Confirm project completion?'):'Raise a project dispute'}</DialogTitle><DialogDescription>{dialog==='source'?'Use a qualified inquiry or an open private business request with a current eligible candidate.':dialog==='proposal'?'Amounts are in INR. The accepted scope and milestones become immutable.':dialog==='send'||dialog==='accept-proposal'?'Read the scope, commercial terms and milestone amounts before recording your explicit consent.':dialog==='dispute'?'This pauses new checkout and completion until an administrator records a resolution. It does not issue a refund.':dialog.startsWith('accept-milestone:')?'Accepting records your approval of this deliverable. Checkout still depends on payment availability.':'This action is recorded in the private engagement history.'}</DialogDescription></DialogHeader>
    {dialog==='source'&&<SourceForm initial={source} busy={busy} demo={demo} onSave={saveSource}/>}
    {dialog==='proposal'&&<ProposalForm initial={proposal} busy={busy} onSave={saveProposal}/>}
    {(dialog==='send'||dialog==='accept-proposal')&&proposal&&<ConsentForm proposal={proposal} busy={busy} buyer={dialog==='accept-proposal'} onSave={()=>proposalAction(dialog==='send'?'send':'accept',true)}/>}
@@ -275,6 +352,30 @@ export default function DeliveryWorkspace({demo=false}:{demo?:boolean}){
 }
 
 function Badge({status,label}:{status:string;label?:string}){return <span className={'delivery-badge '+(['ACCEPTED','CAPTURED','COMPLETED'].includes(status)?'positive':['DISPUTED','CANCELLED','REJECTED'].includes(status)?'concern':['SENT','SUBMITTED','COMPLETION_PENDING','UNKNOWN'].includes(status)?'waiting':'')}>{label??deliveryStatus(status)}</span>;}
+
+function PaymentRecord({payment,demo}:{payment:PaymentSummary;demo:boolean}){
+ const paid=confirmedPaid(payment);
+ const receipt=!demo&&payment.mode==='live'&&!!payment.paymentId&&(paid||payment.refundedMinor>0);
+ return <section className="delivery-payment-record" aria-label={receipt?'Payment receipt':'Payment status'}>
+  <div className="delivery-payment-heading">
+   <h4>{demo?'Sample payment':receipt?'Payment receipt':'Payment status'}</h4>
+   <span className={paid?'delivery-payment-confirmed':''}>
+    {paid?<CheckCircle2 size={16} aria-hidden="true"/>:<Clock3 size={16} aria-hidden="true"/>}
+    {deliveryStatus(payment.status)} · {inr(payment.amountMinor)}
+   </span>
+  </div>
+  {payment.refundedMinor>0&&<p>Provider-confirmed refund: {inr(payment.refundedMinor)}</p>}
+  {demo&&<p>Local sample status; no money moved.</p>}
+  {!demo&&<p>Transfer: {deliveryStatus(payment.transferStatus||'Pending confirmation')}.{paid&&' Capture does not confirm bank settlement.'}</p>}
+  {!demo&&payment.mode==='test'&&<p>Razorpay test payment. No real money moved.</p>}
+  {!demo&&<dl className="delivery-payment-references">
+   <div><dt>Payment record ID</dt><dd>{payment.id}</dd></div>
+   {payment.orderId&&<div><dt>Razorpay order ID</dt><dd>{payment.orderId}</dd></div>}
+   {payment.paymentId&&<div><dt>Razorpay payment ID</dt><dd>{payment.paymentId}</dd></div>}
+  </dl>}
+ </section>;
+}
+
 function Empty({title,description,children}:{title:string;description:string;children?:ReactNode}){return <section className="delivery-empty"><h2>{title}</h2><p>{description}</p>{children&&<div className="delivery-actions">{children}</div>}</section>;}
 
 function SourceForm({initial,busy,demo,onSave}:{initial:Partial<EngagementSource>;busy:boolean;demo:boolean;onSave:(source:EngagementSource)=>Promise<unknown>}){

@@ -1,6 +1,8 @@
 # Backend dependency applicability
 
-The December 3, 2026 review expires on December 10 at 00:00 UTC. It covers the same exact package versions and advisory revisions and requires fresh passing CI evidence. The review checked both official Spring advisories and their exact OSV batch records against the handler registry and bounded JSON replay.
+The December 15, 2026 review expires on December 22 at 00:00 UTC. It covers the same exact package versions and advisory revisions and requires fresh passing CI evidence. The review checked all three official Spring advisories and their exact OSV batch records against the handler registry, fixed JSON validation errors and bounded JSON replay.
+
+December 15 reassessment: reopened all three linked Spring advisories and queried the two exact Spring coordinates through OSV's batch API; all three advisory revisions still match the reviewed pins. Rechecked the REST handler registry, absence of XSLT and SSE fragment rendering, typed binding-error extraction with fixed JSON messages, and the exact finite owner-authorized replay with JSON escaping and a 60,000-byte bound. All four required rendering regressions passed against a disposable PostgreSQL 16 database, without failures or skips. The 31 GET, dependency and container gate tests also passed, preserving rejection of changed advisories, expired assessments, stale evidence, unsafe rendering features and changed inputs. This renews the one-week application assessment; it does not patch Spring. Final CI must regenerate fresh runtime and dependency evidence for its own revision before the dependency or image gates can accept it.
 
 November 25 reassessment: reopened both linked vendor advisories and retrieved their current OSV records. Rechecked the production rendering references, both application-context registry tests, the exact finite owner-authorized JSON replay and its escaping/size/other-owner regression. The real reports from main run [45544955243](https://github.com/JetyChodipilli/getLancer/actions/runs/45544955243/job/138972215321), whose complete 1,020-test backend suite passed, contain the two passing MVC tests and the passing finite-replay test. No required rendering feature was introduced. Renewed the explicit one-week review deadline and the expiry-boundary test; exact coordinates, advisory revisions, severities, source inspection, required runtime tests and the one-hour evidence window remain enforced. This is a renewed application-specific assessment, not a dependency patch. Final repair CI must produce its own current passing evidence.
 
@@ -18,7 +20,7 @@ Evidence: `ComponentsIntegrationTest.mvcHandlersDoNotExposeXsltViewRendering`, `
 
 ## CVE-2026-47890 / GHSA-j9f9-w8pj-32f8
 
-Reviewed 2026-12-03. Package: `org.springframework:spring-webmvc:6.2.19`, OSV revision `2026-10-07T13:30:04.802772Z`.
+Reviewed 2026-12-15. Package: `org.springframework:spring-webmvc:6.2.19`, OSV revision `2026-10-07T13:30:04.802772Z`.
 
 [Spring's advisory](https://spring.io/security/cve-2026-47890/) requires view fragments streamed over Server-Sent Events, with attacker-controlled streamed data. The application contains no streaming emitter, fragment renderer or WebFlux configuration. V4.7 introduces one finite owner-authorized event replay: `LabController.events` returns a fully materialized `ResponseEntity<String>` containing JSON frames. It does not invoke Spring view-fragment rendering. The source gate accepts only that exact reviewed method; another event-stream declaration, changed return type/delegate, emitter, fragment renderer or reactive configuration still blocks. A real Spring-context regression inspects every application handler and streaming emitter beans. An additional current lab regression checks the finite response type, JSON escaping of forged frame/HTML text, the response cap and rejection of another owner. Missing, failed, skipped, stale or future proof rejects the disposition. Source, lab-test and report hashes bind the assessment to this application; advisory changes and the existing expiry still invalidate it.
 
@@ -34,7 +36,7 @@ November 11 review: reopened both official Spring advisories and the GitHub XSLT
 
 ## CVE-2026-59281 / GHSA-549f-4rpc-3rw9
 
-Reviewed December 4, 2026. Package `org.springframework:spring-web:6.2.19`, OSV revision `2026-12-03T21:45:04.291264Z`. This assessment expires December 10 at 00:00 UTC.
+Reviewed December 15, 2026. Package `org.springframework:spring-web:6.2.19`, OSV revision `2026-12-03T21:45:04.291264Z`. This assessment expires December 22 at 00:00 UTC.
 
 [Spring's advisory](https://spring.io/security/cve-2026-59281/) requires HTML-escaped binding errors to be read through the affected no-argument accessors and rendered as HTML. The API now selects typed field errors from the binding result without either affected accessor and emits fixed JSON messages. It discards submitted values and framework messages. The source gate rejects these accessors and HTML-escaping binding wrappers in production source. A real Spring MVC regression verifies a typed validation exception, the JSON content type, the fixed field message, the absence of a rendered view, and the absence of the rejected value. This conditional assessment addresses this application path. Spring lists 6.2.20 as enterprise-only and 7.0.9 as the open-source fix.
 

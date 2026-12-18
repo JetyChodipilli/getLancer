@@ -82,7 +82,7 @@ test('real hiring journey persists consent, matching, talent, MFA concierge and 
   await expect(titleField).toBeEnabled();await expect(titleField).toHaveAttribute('aria-invalid','true');
   await expect(titleField).toHaveValue(title);
   await expect(form.getByText('Use a different title.',{exact:true})).toBeVisible();
-  await errorSummary.getByRole('button',{name:'title: Use a different title.',exact:true}).click();
+  await errorSummary.getByRole('button',{name:'Project title: Use a different title.',exact:true}).click();
   await expect(titleField).toBeFocused();await expect(titleField).toHaveAttribute('aria-describedby',/.+-error/);
   await expect(form.getByRole('alert')).not.toBeFocused();
   await reflow(page);

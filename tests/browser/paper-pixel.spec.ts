@@ -472,7 +472,7 @@ test('failed sign-out retains the account and provides a recoverable response',a
    contents:'export default function Image({src,alt,unoptimized,...props}){return <img src={src} alt={alt} {...props}/>}',
    loader:'jsx',resolveDir:process.cwd()
   }));
-  plugin.onLoad({filter:/.*/,namespace:'header-fixture'},args=>({contents:args.path==='next/link'?'import React from "react";export default function Link({href,children,...props}){return <a href={href} {...props}>{children}</a>}':'export const usePathname=()=>"/";',loader:'jsx',resolveDir:process.cwd()}));
+  plugin.onLoad({filter:/.*/,namespace:'header-fixture'},args=>({contents:args.path==='next/link'?'import React from "react";export default function Link({href,children,...props}){return <a href={href} {...props}>{children}</a>}':'export const usePathname=()=>"/";export const useSearchParams=()=>new URLSearchParams(window.location.search);',loader:'jsx',resolveDir:process.cwd()}));
  }}]});
  await page.route('**/paper-header-fixture',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div id="root"></div></body></html>'}));
  await page.route('**/api/v1/me',route=>route.fulfill({json:{id:'header-fixture',displayName:'Fixture Builder',email:'builder@example.test',roles:['DEVELOPER']}}));

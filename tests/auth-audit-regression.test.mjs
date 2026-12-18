@@ -23,7 +23,7 @@ function stateContext(extra={}){
  return{values,context};
 }
 function accountContext(extra={}){
- const fixture=stateContext({generation:{current:0},...extra});
+ const fixture=stateContext({generation:{current:0},emailVerified:true,...extra});
  fixture.context.useCallback=fn=>fn;
  fixture.context.invalidateGeneration=routine(account,'const invalidateGeneration = useCallback(','\n\n  useEffect',fixture.context);
  fixture.context.failed=routine(account,'const failed = useCallback(','\n\n  useEffect',fixture.context);

@@ -1,0 +1,30 @@
+.publishing-capacity > h2,
+.publishing-draft-return h2 {
+  margin: 0 0 6px;
+}
+
+.publishing-capacity-legend {
+  margin: 0 0 12px;
+}
+
+.publishing-slot-count {
+  font-size: clamp(20px, 3vw, 28px);
+}
+
+.publishing-capacity-rules {
+  display: grid;
+  gap: 8px;
+}
+
+.publishing-capacity-rules p,
+.publishing-draft-return p {
+  margin: 0;
+}
+
+.publishing-draft-return {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px 24px;
+}

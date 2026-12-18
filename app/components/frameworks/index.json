@@ -152,8 +152,8 @@
       "primaryFile": "src/app.ts",
       "compiler": "@angular/compiler-cli 20.3.34 · AOT",
       "previewSha256": "2af4d61f847bd52b14fa158f32db575f5c89d2b4f3696ad847db5e26fcb92bcd",
-      "sourceSha256": "c3341dd6074629141ea61066c7126d880dd1e7109ea5154699f1e55d332f0fd0",
-      "archiveSha256": "c6cadd518890211a34c4bc3fe0f101296e4e002d2d6aaaa6eb767b5f8122c786",
+      "sourceSha256": "cfca1410e08561f2904a6ff1518e96fe4f25d99ef23d916214007afe78f0f5ba",
+      "archiveSha256": "a2fc950ea9f9c2875421aec3489dc2282a620d168b146d780c6d1dc213397d5c",
       "sourceUrl": "/components/frameworks/source/angular",
       "previewUrl": "/components/frameworks/preview/angular",
       "files": [
@@ -174,7 +174,7 @@
         },
         {
           "name": "package-lock.json",
-          "sha256": "927d916922c64ae624066e0ab122af78b4bfbaa1c295cf8625c88536696c2f3b",
+          "sha256": "87518fbe1bcf7b8881ba3fb8001559cb36e9758edc5dfac453c5547ea83a9b5f",
           "bytes": 47905
         },
         {

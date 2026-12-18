@@ -72,7 +72,7 @@ test('confirmation lookup retries safely after stripping the bearer URL without 
  await page.route('**/api/v1/auth/confirm',route=>{commits++;return route.fulfill({json:{ok:true}});});
  await page.goto('/confirm#token=synthetic-confirmation-token-one');await expect(page).toHaveURL(/\/confirm$/);await expect(page.getByRole('alert')).toHaveText('Link lookup unavailable.');
  await page.getByRole('button',{name:'Retry checking link',exact:true}).click();await expect(page.getByRole('heading',{name:'Confirm your email',exact:true})).toBeVisible();expect(checks).toBe(2);expect(tokens).toEqual(['synthetic-confirmation-token-one','synthetic-confirmation-token-one']);expect(commits).toBe(0);
- await page.getByRole('button',{name:'Confirm',exact:true}).click();await expect(page.getByRole('status')).toHaveText('Your response has been recorded.');expect(commits).toBe(1);
+ await page.getByRole('button',{name:'Confirm',exact:true}).click();await expect(page.getByRole('status')).toHaveText('Your email is verified. You can now continue to your workspace.');expect(commits).toBe(1);
 });
 
 test('expired confirmation links do not offer a transient retry',async({page})=>{

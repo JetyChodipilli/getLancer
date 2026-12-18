@@ -6,6 +6,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import ExternalLink from '@/app/components/external-link';
 import { api } from '@/lib/api';
+import { safeExternalUrl } from '@/lib/safe-url';
 
 type ProjectMedia = {
   id: string;
@@ -64,6 +65,8 @@ function PreviewForProject({
     };
   }, [id]);
 
+  const externalDemo = safeExternalUrl(project?.liveUrl);
+
   return (
     <main id="main" className="wrap prose">
       <Link href="/workspace">← Workspace</Link>
@@ -72,6 +75,7 @@ function PreviewForProject({
 
       {error ? (
         <div role="alert">
+          <h1>Private preview unavailable</h1>
           <p>{error}</p>
 
           <Link href="/login">
@@ -83,6 +87,7 @@ function PreviewForProject({
       ) : (
         <>
           <h1>{project.title}</h1>
+          <p className="muted">GetLancer checks your account’s access to this project. The builder can revoke shared access, and access grants expire automatically.</p>
 
           <p>{project.summary}</p>
           <p>{project.description}</p>
@@ -107,21 +112,13 @@ function PreviewForProject({
             />
           ))}
 
-          {project.liveUrl && (
-            <ExternalLink
-              href={project.liveUrl}
-              rel="noopener noreferrer"
-              target="_blank"
-            >
-              Open external demo ↗
-            </ExternalLink>
+          {externalDemo && (
+            <section aria-label="External demo">
+              <h2>External demo</h2>
+              <p>The demo opens on a separate site with its own access controls.</p>
+              <ExternalLink href={externalDemo}>Open external demo ↗</ExternalLink>
+            </section>
           )}
-
-          <p className="muted">
-            Shared privately for review. Access expires
-            automatically. External demos have their own
-            access controls.
-          </p>
         </>
       )}
     </main>

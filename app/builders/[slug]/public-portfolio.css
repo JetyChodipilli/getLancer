@@ -1,4 +1,104 @@
-.builder-public .builder-public-intro { margin-top: 30px; }
+.builder-public .builder-public-intro {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+  margin-top: 30px;
+}
+
+.builder-public .builder-profile-heading {
+  flex-wrap: nowrap;
+  gap: 16px;
+  min-width: 0;
+}
+
+.builder-public .builder-profile-heading h1 {
+  margin: 0 0 4px;
+  overflow-wrap: anywhere;
+}
+
+.builder-profile-heading > div,
+.project-builder-heading > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+body :is(.project-builder, .builder-public-intro) .public-builder-availability {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0;
+  padding: 4px 10px;
+  border: 1px solid var(--paper-line);
+  border-radius: 8px;
+  background: var(--paper-canvas);
+  color: var(--paper-ink);
+  font-size: 14px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.public-builder-availability svg,
+.project-builder :is(.project-builder-proof, .project-builder-portfolio) svg {
+  flex: none;
+}
+
+.builder-profile-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+body .builder-public-intro .builder-profile-contact-context {
+  font-size: 14px;
+  color: var(--paper-muted);
+  overflow-wrap: anywhere;
+}
+
+.project-builder-portfolio {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 12px;
+}
+
+.project-builder :is(.project-builder-portfolio, .project-builder-contact) .link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+}
+
+.project-builder .project-builder-contact {
+  align-items: center;
+}
+
+.project-builder-contact-note {
+  margin: 10px 0;
+}
+
+.project-builder-proof {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0 0;
+  padding: 14px 0 0;
+  border-top: 1px solid var(--paper-line);
+  list-style: none;
+  color: var(--paper-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.project-builder-proof li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.public-builder-anchor {
+  scroll-margin-top: calc(var(--nav-height) + 16px);
+}
 
 .builder-public-portfolio {
   margin-top: 30px;
@@ -22,3 +122,15 @@
 .builder-portfolio-pages span { color: var(--paper-muted); }
 
 .builder-public .builder-college-contributions { margin-top: 24px; }
+
+@media (max-width: 479px) {
+  .builder-public .builder-profile-heading { gap: 12px; }
+  .builder-public .builder-profile-heading .profile-avatar-large {
+    width: 3.5rem;
+    height: 3.5rem;
+  }
+  .builder-profile-actions,
+  .project-builder .project-builder-contact { width: 100%; }
+  .builder-profile-actions .button,
+  .project-builder .project-builder-contact .primary { width: 100%; }
+}

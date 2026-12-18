@@ -433,7 +433,7 @@ test('invalid package fields keep readable values, a visible error and their sta
   await expect(version).toHaveAttribute('aria-invalid', 'true');
   const summary = dialog.locator('.form-error-summary');
   await expect(summary).toBeFocused();
-  await summary.getByRole('button', {name: /^version:/i}).click();
+  await summary.getByRole('button', {name: /^Package version:/i}).click();
   await expect(version).toBeFocused();
   await expect(version).toHaveValue('../private');
   const describedBy = await version.getAttribute('aria-describedby');
@@ -508,7 +508,7 @@ test('an isolated account fixture renders the real settings and profile on the s
   });
   await page.goto('/workspace?tab=account');
   await expect(page.getByRole('heading', {name: 'Account', exact: true})).toBeVisible();
-  await expect(page.getByText('visual-fixture@example.test', {exact: true})).toBeVisible();
+  await expect(page.locator('.account-profile').getByText('visual-fixture@example.test', {exact: true})).toBeVisible();
   await settle(page);
   const canvas = await page.locator('.studio-shell').evaluate(node => getComputedStyle(node).backgroundColor);
   expect(canvas).toBe(await tokenColor(page, '--paper-canvas'));

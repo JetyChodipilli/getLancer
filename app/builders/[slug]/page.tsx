@@ -1,6 +1,7 @@
 import {Suspense} from 'react';
 import Link from 'next/link';
 import {notFound} from 'next/navigation';
+import {ArrowUpRight,CalendarDays} from 'lucide-react';
 import {BuilderCollegeProjects,BuilderComponents} from '@/app/components/builder-contributions';
 import BuilderEvent from '@/app/components/builder-event';
 import ExternalLink from '@/app/components/external-link';
@@ -10,6 +11,7 @@ import PublicReviews,{type PublicReview} from '@/app/components/public-reviews';
 import StructuredData from '@/app/components/structured-data';
 import {availabilityLabel} from '@/lib/catalog';
 import {collegeCatalog,componentCatalog} from '@/lib/component-server';
+import {demoProjectPath} from '@/lib/demo-links';
 import {emptyFilters,parseFilters} from '@/lib/discovery';
 import {profileAvatarUrl} from '@/lib/profile-avatar';
 import {cachePublicDetail} from '@/lib/public-detail-cache';
@@ -77,12 +79,18 @@ export default async function Builder({params,searchParams}:Props) {
   const sample = !origin ? catalog?.items[0] : undefined;
   const profile:BuilderProfile|undefined = sample ? {
     displayName:sample.builder,headline:'Independent software builder',bio:'Builds thoughtful software for everyday business problems.',
-    availabilityStatus:sample.availability,
+    availabilityStatus:sample.availability,bookedUntil:sample.bookedUntil,
   } : connectedProfile;
   if (!profile) notFound();
 
   const builderPath = '/builders/'+encodeURIComponent(slug);
   const portfolioPath = (target:number) => builderPath+(target ? '?page='+target : '')+'#selected-work';
+  const contactProject = profile.availabilityStatus === 'NOT_ACCEPTING' ? undefined
+    : catalog?.items.find(project=>project.availableForSimilarWork&&project.availability!=='NOT_ACCEPTING');
+  const inquiryPath = contactProject && (origin
+    ? '/inquiry?' + new URLSearchParams({product:contactProject.slug,requestType:'NEW_BUILD'})
+    : demoProjectPath('inquiry',contactProject.slug));
+  const profileDetails = [profile.country,profile.timeZone,profile.languages].filter(Boolean).join(' · ');
 
   return <main className="wrap builder-public" id="main">
     {origin && <StructuredData data={{'@context':'https://schema.org','@type':'Person',name:profile.displayName,description:profile.headline}}/>}
@@ -91,19 +99,24 @@ export default async function Builder({params,searchParams}:Props) {
     <header className="intro builder-public-intro">
       <div className="builder-profile-heading">
         <ProfileAvatar className="profile-avatar-large" name={profile.displayName} src={profileAvatarUrl(profile.avatarUrl)}/>
-        <div><span className="eyebrow">Builder profile</span><h1>{profile.displayName}</h1><p>{profile.headline}</p></div>
+        <div><h1>{profile.displayName}</h1>{profile.headline&&<p>{profile.headline}</p>}</div>
       </div>
-      <p>{availabilityLabel(profile.availabilityStatus,profile.bookedUntil)}</p>
+      <p className="public-builder-availability"><CalendarDays size={16} aria-hidden="true"/>{availabilityLabel(profile.availabilityStatus,profile.bookedUntil)}</p>
+      <div className="builder-profile-actions">
+        <Link className="button" href="#selected-work">View selected work</Link>
+        {inquiryPath&&<Link className="button primary" href={inquiryPath}>{origin?'Discuss a project':'Try a sample inquiry'} <ArrowUpRight size={16} aria-hidden="true"/></Link>}
+      </div>
+      {contactProject&&<p className="builder-profile-contact-context">Your inquiry will reference {contactProject.title}.</p>}
     </header>
-    <p className="prose">{profile.bio}</p>
-    <p className="muted">Availability last confirmed: {profile.availabilityConfirmedAt?new Date(profile.availabilityConfirmedAt).toLocaleDateString():'Not yet confirmed'}</p>
+    {profile.bio&&<p className="prose">{profile.bio}</p>}
+    {origin&&<p className="muted">Availability last confirmed: {profile.availabilityConfirmedAt?new Date(profile.availabilityConfirmedAt).toLocaleDateString():'Not yet confirmed'}</p>}
     {profile.responseRate!==undefined && <p className="panel">Responded to {Math.round(profile.responseRate)}% of {profile.responseSample} qualified inquiries{profile.medianResponseHours!=null&&<> · Typical first response: {Math.round(profile.medianResponseHours)} hours</>}. Inquiries have at least 48 hours of observation; confirmed spam is excluded.</p>}
-    <p className="muted">{[profile.country,profile.timeZone,profile.languages].filter(Boolean).join(' · ')}</p>
-    <div className="policy-links">
+    {profileDetails&&<p className="muted">{profileDetails}</p>}
+    {(profile.websiteUrl||profile.githubUrl||profile.linkedinUrl)&&<div className="policy-links">
       <ExternalLink className="link" href={profile.websiteUrl}>Website ↗</ExternalLink>
       <ExternalLink className="link" href={profile.githubUrl}>GitHub ↗</ExternalLink>
       <ExternalLink className="link" href={profile.linkedinUrl}>LinkedIn ↗</ExternalLink>
-    </div>
+    </div>}
     {catalog?.preview && <div className="samplebar">Illustrative builder profile.</div>}
     <section id="selected-work" aria-labelledby="selected-work-title" className="builder-public-portfolio">
       <h2 id="selected-work-title">Selected work</h2>

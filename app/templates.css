@@ -21,3 +21,42 @@
 .commerce-card{position:relative}
 .commerce-card h2 a::after{position:absolute;inset:0;content:''}
 .commerce-card:focus-within{outline:2px solid var(--paper-focus,#354bc7);outline-offset:2px}
+
+.commerce-detail-grid {
+  grid-template-areas: "intro checkout" "content checkout";
+  row-gap: 24px;
+}
+.commerce-detail-intro {grid-area: intro; min-width: 0;}
+.commerce-detail-content {grid-area: content;}
+.commerce-detail-grid .commerce-checkout-card {grid-area: checkout;}
+.commerce-checkout-card .commerce-facts dd > a {
+  color: var(--commerce-blue);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.commerce-purchase-access {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  padding: 16px;
+  margin-block: 16px;
+  border: 1px solid var(--commerce-line);
+  border-radius: 12px;
+  background: var(--commerce-soft);
+}
+.commerce-purchase-access p,
+.commerce-version .commerce-row-heading p {margin: 0;}
+.commerce-purchase-access p {overflow-wrap: anywhere;}
+.commerce-purchase-access .commerce-actions {margin: 0; width: 100%;}
+.commerce-purchase-access .commerce-actions > .button {min-width: 0; flex-basis: max-content;}
+.commerce-version-actions {margin-block: 12px 4px;}
+.commerce-version-actions > .button {min-height: 44px;}
+
+@media (max-width: 760px) {
+  .commerce-detail-grid {grid-template-areas: "intro" "checkout" "content";}
+  .commerce-template-item {min-height: 44px; margin-bottom: 0; padding: 10px 12px; gap: 6px;}
+}
+@media (max-width: 480px) {
+  .commerce-purchase-access .commerce-actions > .button {width: 100%; flex-basis: 100%;}
+  .commerce-version .commerce-version-actions > .button {width: auto; flex: 1 1 10rem;}
+}

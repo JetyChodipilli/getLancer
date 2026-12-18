@@ -51,7 +51,12 @@ test('initial lab availability errors preserve keyboard focus and explicit retri
  await page.goto('/labs');await initialRequest;
  const explorer=page.getByRole('link',{name:'Explore data & AI',exact:true}),next=page.getByRole('link',{name:'Explore backend scenarios',exact:true});
  await explorer.focus();await page.keyboard.press('Tab');await expect(next).toBeFocused();releaseInitial();
- const alert=page.getByRole('alert');await expect(alert).toHaveText('Current catalogue is unavailable.');await expect(page.getByText('Loading current lab availability…',{exact:true})).toHaveCount(0);
+ const alert=page.getByRole('alert');
+ await expect(alert.getByText('Current catalogue is unavailable.',{exact:true})).toBeVisible();
+ await expect(alert.getByText('Live execution is unavailable',{exact:true})).toBeVisible();
+ await expect(alert.getByRole('link',{name:'Inspect recorded Replay evidence',exact:true})).toHaveAttribute('href','/labs/scenarios');
+ await expect(alert.getByRole('link',{name:'browse free source and setup',exact:true})).toHaveAttribute('href','/components');
+ await expect(page.getByText('Loading current lab availability…',{exact:true})).toHaveCount(0);
  // Let the error commit and passive effects finish before checking focus; never re-focus to hide a loss.
  await page.evaluate(()=>new Promise<void>(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));await expect(next).toBeFocused();
  await reflow(page);await scan(page,'main','initial-lab-error-keyboard',info);

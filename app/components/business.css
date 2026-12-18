@@ -40,3 +40,29 @@
 .business-activity p{overflow-wrap:anywhere}
 @media(max-width:900px){.business-request-list{border:0;overflow:visible;background:transparent;gap:12px}.business-list-heading{border:0;padding:0 0 4px}.business-brief-item{border:1px solid var(--studio-line);border-radius:10px;padding:16px}.business-brief-item:last-child{border-bottom:1px solid var(--studio-line)}}
 @media(max-width:640px){.business-page .business-switcher{padding:16px;gap:12px}.business-page .business-switcher>.button{flex:1}.business-brief-facts{grid-template-columns:1fr;padding:16px;gap:16px}.business-brief-facts>div:last-child{grid-column:auto}.business-brief-description{font-size:14px;line-height:24px}.business-candidate{padding:18px}.business-candidate-actions .button{flex:1}.business-concierge-callout,.business-invitation{padding:18px}.business-concierge-callout>.button{width:100%}.business-dialog .team-form-actions{padding-top:20px}}
+
+.business-context{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 16px;margin-block-end:12px}
+.business-context p{margin:0;color:var(--studio-muted);font-size:14px;overflow-wrap:anywhere}
+.business-context strong{color:var(--studio-ink)}
+.business-context>.link{display:inline-flex;min-height:44px;align-items:center;font-size:14px}
+.business-workspace-controls{margin-block-start:32px}
+.business-brief-actions+.business-brief-description{margin-block:18px 0}
+.business-brief-panel .business-brief-facts{margin-block-end:0}
+.business-request-nav{display:grid;align-self:start;gap:12px;min-width:0}
+.business-request-nav>[aria-busy]:empty,.business-request-nav .business-request-picker{display:none}
+.business-dialog .team-form .business-form-section{min-inline-size:0;margin:0 0 24px;padding:0;border:0}
+.business-form-section legend{margin-block-end:12px;padding:0;color:var(--studio-ink);font-size:16px;font-weight:600}
+.business-dialog .business-form-grid>label{grid-column:auto}
+.business-dialog .business-scope-fields>label:nth-child(-n+2),.business-private-audience{grid-column:1/-1}
+.business-dialog .business-private-audience{display:flex;align-items:flex-start;gap:8px;margin:0;padding:12px;border-radius:8px;background:var(--studio-canvas);color:var(--studio-ink);overflow-wrap:anywhere}
+.business-private-audience svg{flex:none;margin-top:2px;color:var(--studio-blue)}
+.business-dialog .team-form .business-form-section:last-of-type{margin-block-end:0}
+@media(max-width:900px){
+ .business-request-nav .business-request-list{display:none}
+ .business-request-nav .business-request-picker{display:grid}
+}
+@media(max-width:640px){
+ .business-context{margin-block-end:4px}
+ .business-brief-panel .business-section-head{margin-block-end:12px}
+ .business-request-grid{gap:16px}
+}

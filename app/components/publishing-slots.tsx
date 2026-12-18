@@ -8,17 +8,30 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { api, accountApi, ApiError } from '@/lib/api';
 import { componentLabel, type SlotPricing } from '@/lib/components';
 import { loadTemplateCheckout, templateMinor, templatePrice } from '@/lib/templates';
-import { samplePublishing, slotNames, slotPool, slotPools, type PublishingOverview, type PublishingPurchase, type SlotPool } from '@/lib/publishing';
+import { publishingDraftPath, samplePublishing, slotNames, slotPool, slotPools, type PublishingOverview, type PublishingPurchase, type SlotPool } from '@/lib/publishing';
 import { WorkspaceFrame, WorkspaceMetrics, PreviewControls } from './workspace-frame';
 import FormErrors from './form-errors';
+import './publishing.css';
 
 type Member = { id: string; roles: string[] };
 type Receipts = { items: PublishingPurchase[]; page: number; hasMore: boolean };
 const emptyReceipts: Receipts = { items: [], page: 0, hasMore: false };
 const settled = (receipt: PublishingPurchase) => ['CAPTURED', 'REFUNDED', 'DISPUTED', 'REJECTED'].includes(receipt.status);
 
+function SlotCount({ used, total, available }: { used: number; total: number; available: number }) {
+  return <span className="publishing-slot-count">
+    <span aria-hidden="true">{used} / {total} / {available}</span>
+    <span className="sr-only">Used {used}. Total {total}. Available {available}.</span>
+  </span>;
+}
+
+function projectSlotTotal(free: number, extras: number, other: { free: number; used: number }) {
+  return free + Math.max(0, extras - Math.max(0, other.used - other.free));
+}
+
 export default function PublishingSlots({ demo = false }: { demo?: boolean }) {
   const [pool, setPool] = useState<SlotPool>('PROJECT'), [me, setMe] = useState<Member | null>(null);
+  const [draftPath, setDraftPath] = useState<string>();
   const [data, setData] = useState<PublishingOverview | null>(null), [receipts, setReceipts] = useState(emptyReceipts), [attention, setAttention] = useState(emptyReceipts);
   const [loading, setLoading] = useState(true), [busy, setBusy] = useState(false), [gatewayOpen, setGatewayOpen] = useState(false);
   const [error, setError] = useState<ApiError | null>(null), [message, setMessage] = useState('');
@@ -51,7 +64,13 @@ export default function PublishingSlots({ demo = false }: { demo?: boolean }) {
       setError(problem instanceof ApiError ? problem : new ApiError((problem as Error).message, 'LOCAL_ERROR', 400));
     } finally { if (current === generation.current && mounted.current) setLoading(false); }
   }
-  const initialLoad = useEffectEvent(() => { const value = slotPool(new URLSearchParams(window.location.search).get('pool')); setPool(value); void load(value); });
+  const initialLoad = useEffectEvent(() => {
+    const query = new URLSearchParams(window.location.search);
+    const value = slotPool(query.get('pool'));
+    setDraftPath(publishingDraftPath(query, demo));
+    setPool(value);
+    void load(value);
+  });
   useEffect(() => { mounted.current = true; const timer = window.setTimeout(() => initialLoad(), 0); return () => { window.clearTimeout(timer); mounted.current = false; }; }, [demo]);
 
   async function run(work: () => Promise<void>) {
@@ -61,7 +80,7 @@ export default function PublishingSlots({ demo = false }: { demo?: boolean }) {
   }
   function changePool(value: SlotPool) {
     generation.current++; setPool(value); setCheckout(false); setResumed(null); setConsent(false); setMessage(''); setReceipts(emptyReceipts); setAttention(emptyReceipts);
-    const url = new URL(window.location.href); url.searchParams.set('pool', value); window.history.replaceState(null, '', url); void load(value);
+    const url = new URL(window.location.href); url.searchParams.set('pool', value); window.history.replaceState(window.history.state, '', url); void load(value);
   }
   function reviewPrice(button: HTMLButtonElement, receipt: PublishingPurchase | null = null) { opener.current = button; setResumed(receipt); setConsent(false); setCheckout(true); }
   async function buy() {
@@ -106,12 +125,25 @@ export default function PublishingSlots({ demo = false }: { demo?: boolean }) {
     {loading && <p role="status">Loading publishing slots…</p>}
     {!loading && !me && <section className="kit-record"><h2>Your publishing allowances</h2><p>Log in to manage your builder capacity.</p><Link className="button primary" href="/login">Log in</Link><Link className="button" href="/preview/slots">Explore slot preview</Link></section>}
     {me && <>
-      {builder && project && template && component && <><WorkspaceMetrics items={[
-        { label: 'Regular projects', value: project.regular.used + ' active', detail: '3 free slots · ' + project.availableRegular + ' available including shared extras', Icon: BriefcaseBusiness },
-        { label: 'College projects', value: project.college.used + ' active', detail: '3 free slots · ' + project.availableCollege + ' available including shared extras', Icon: GraduationCap },
-        { label: 'Templates', value: template.used + ' / ' + template.limit, detail: '3 free slots · ' + template.purchased + ' purchased', Icon: Layers },
-        { label: 'Components', value: component.used + ' / ' + component.limit, detail: '3 free slots · ' + component.purchased + ' purchased', Icon: Code2 },
-      ]} /><p className="kit-notice">Project extras: {project.extraUsed} of {project.extraLimit} in use ({project.purchased} purchased, {project.earned} earned). Each extra serves one regular or college project at a time. Archive work to reuse its slot.</p>{!!template.legacy && <p className="kit-notice">Your {template.legacy} existing extra template places were retained when this policy changed.</p>}</>}
+      {builder && draftPath && <section className="kit-record publishing-draft-return" aria-labelledby="publishing-draft-return">
+        <div><h2 id="publishing-draft-return">Continue publishing your draft</h2><p>Free or add a slot in the relevant category, then return to your saved draft.</p></div>
+        <Link className="button primary" href={draftPath}>Return to draft</Link>
+      </section>}
+      {builder && project && template && component && <section className="publishing-capacity" aria-labelledby="publishing-capacity">
+        <h2 id="publishing-capacity">Publishing capacity</h2>
+        <p className="muted publishing-capacity-legend" aria-hidden="true">Used / Total / Available</p>
+        <WorkspaceMetrics items={[
+          { label: 'Regular projects', value: <SlotCount used={project.regular.used} total={projectSlotTotal(project.regular.free,project.extraLimit,project.college)} available={project.availableRegular}/>, detail: project.regular.free + ' free slots', Icon: BriefcaseBusiness },
+          { label: 'College projects', value: <SlotCount used={project.college.used} total={projectSlotTotal(project.college.free,project.extraLimit,project.regular)} available={project.availableCollege}/>, detail: project.college.free + ' free slots', Icon: GraduationCap },
+          { label: 'Templates', value: <SlotCount used={template.used} total={template.limit} available={Math.max(0, template.limit - template.used)}/>, detail: template.free + ' free slots · ' + template.purchased + ' purchased', Icon: Layers },
+          { label: 'Components', value: <SlotCount used={component.used} total={component.limit} available={Math.max(0, component.limit - component.used)}/>, detail: component.free + ' free slots · ' + component.purchased + ' purchased', Icon: Code2 },
+        ]}/>
+        <div className="kit-notice publishing-capacity-rules">
+          <p><strong>Shared project extras</strong> · {project.extraUsed} of {project.extraLimit} in use ({project.purchased} purchased, {project.earned} earned). Regular and college totals each show what you could publish in that category. A shared extra can serve only one active project.</p>
+          <p>Drafts and archived items leave slots available. Archive an active item to reuse its slot.</p>
+          {!!template.legacy && <p>Templates include {template.legacy} retained {template.legacy === 1 ? 'slot' : 'slots'} from the previous policy.</p>}
+        </div>
+      </section>}
       {!builder && !admin && <section className="kit-record"><h2>Create your builder profile.</h2><p>Publishing and slot purchases require an approved builder account.</p><Link className="button primary" href="/workspace?tab=profile">Open builder profile</Link></section>}
       {(builder || admin) && <>
         <section className="kit-record"><div className="form-field"><label htmlFor="publishing-pool">Slot category</label><select id="publishing-pool" value={pool} disabled={blocked} onChange={e => changePool(e.target.value as SlotPool)}>{slotPools.map(value => <option key={value} value={value}>{value === 'PROJECT' ? 'Projects & college projects' : slotNames[value] + 's'}</option>)}</select></div></section>

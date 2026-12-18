@@ -1,7 +1,8 @@
 'use client';
 
-import {useEffect,useId,useRef,useState,type FormEvent} from 'react';
+import {useEffect,useEffectEvent,useId,useRef,useState,type FormEvent} from 'react';
 import Link from 'next/link';
+import {publishingSlotsHref} from '@/lib/publishing';
 import {ArrowUpRight,BookOpen,Download,FileArchive,Package,Plus,ShieldCheck,Upload} from 'lucide-react';
 import {Tabs,TabsContent,TabsList,TabsTrigger} from '@/components/ui/tabs';
 import {Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle} from '@/components/ui/dialog';
@@ -43,8 +44,24 @@ export default function TemplateWorkspace({demo=false}:{demo?:boolean}){
    if(run!==generation.current)return false;setCapacity((nextOwned as typeof nextOwned&{capacity?:import('@/lib/components').Capacity}).capacity??(demo?{free:3,purchased:0,used:nextOwned.items.filter(t=>t.status==='ACTIVE').length,limit:3}:null));setOwned(nextOwned);setPurchases(nextPurchases);setSellerAccount(nextSeller);setSelected(nextOwned.items.some(item=>item.id===id)?id:nextOwned.items[0]?.id||'');setAuthenticated(true);return true;
   }catch(problem){if(run===generation.current){if(problem instanceof ApiError&&[401,403].includes(problem.status)){clear();setDialog('');}setError((problem as Error).message);}return false;}finally{if(run===generation.current)setLoading(false);}
  }
- // Apply browser URL selection after hydration; cancel discarded effect runs before they load account data.
- useEffect(()=>{let active=true;queueMicrotask(()=>{if(!active)return;const query=new URLSearchParams(window.location.search);if(query.get('tab')==='purchases')setTab('purchases');if(query.get('tab')==='purchases'&&demo)setActor('BUYER');void load(query.get('templateId')||'');});return()=>{active=false;generation.current++;};},[]);
+ // Read URL state after hydration and when the browser restores an earlier entry.
+ const restoreLocation=useEffectEvent((initial:boolean)=>{
+  if(window.location.pathname!==(demo?'/preview/templates':'/workspace/templates'))return;
+  const query=new URLSearchParams(window.location.search);
+  const view=query.get('tab')==='purchases'?'purchases':'releases';
+  const id=query.get('templateId')||'';
+  setTab(view);
+  if(demo)setActor(view==='purchases'?'BUYER':'SELLER');
+  if(initial)void load(id);
+  else setSelected(owned.items.some(item=>item.id===id)?id:owned.items[0]?.id||'');
+ });
+ useEffect(()=>{
+  let active=true;
+  const restore=()=>restoreLocation(false);
+  queueMicrotask(()=>{if(active)restoreLocation(true);});
+  window.addEventListener('popstate',restore);
+  return()=>{active=false;generation.current++;window.removeEventListener('popstate',restore);};
+ },[]);
  useEffect(()=>{
   if(dialog!=='create'||!sellerAccount||demo)return;
   const controller=new AbortController();
@@ -71,21 +88,76 @@ export default function TemplateWorkspace({demo=false}:{demo?:boolean}){
  async function archive(){if(!detail)return false;const result=await change(()=>preview?preview.archive(detail.id):post('/me/templates/'+detail.id+'/archive'),'Template archived. Existing eligible purchases keep their pinned version.');if(result!==false)setDialog('');return result;}
  async function download(path:string,filename:string){if(preview){setNote('Sample packages are not real source archives. No download request was sent.');return;}act(()=>downloadTemplateSource(path,filename),'Source attachment requested.');}
  async function dispute(data:Record<string,string>){if(!purchase)return false;const result=await change(()=>preview?preview.dispute(purchase.id,data.reason):post('/template-purchases/'+purchase.id+'/disputes',{reason:data.reason}),'Concern recorded. Source access pauses while it is reviewed; this does not automatically issue a refund.');if(result!==false)setDialog('');return result;}
- function select(id:string){generation.current++;setSelected(id);const url=new URL(window.location.href);url.searchParams.set('templateId',id);url.searchParams.delete('tab');window.history.replaceState(null,'',url);}
- function selectTab(value:string){setTab(value);const url=new URL(window.location.href);url.searchParams.set('tab',value);window.history.replaceState(null,'',url);}
+ function select(id:string){generation.current++;setSelected(id);const url=new URL(window.location.href);url.searchParams.set('templateId',id);window.history.replaceState(window.history.state,'',url);}
+ function selectTab(value:string){
+  setTab(value);
+  if(demo)setActor(value==='purchases'?'BUYER':'SELLER');
+  if(value===tab)return;
+  const url=new URL(window.location.href);
+  url.searchParams.set('tab',value);
+  window.history.pushState(window.history.state,'',url);
+ }
 
  return <WorkspaceFrame section="templates" preview={demo} className="commerce-workspace" title="Templates & purchases" description="Manage reviewed releases, read your purchase licenses and keep source delivery private." actions={<Link className="button" href="/templates">Browse source templates <ArrowUpRight size={16} aria-hidden="true"/></Link>}>
-  {demo&&<PreviewControls title="Interactive source marketplace preview" note="Try the sample seller, buyer and review tools. Uploads are simulated; no files are read and no live accounts or payments change."><label className="commerce-field">Preview actor<select value={actor} aria-label="Preview actor" onChange={event=>{const value=event.target.value as Actor;setActor(value);setTab(value==='BUYER'?'purchases':'releases');setDialog('');setNote('');}}><option value="SELLER">Seller · independent builder</option><option value="BUYER">Buyer · source license</option><option value="OPERATOR">Operator · review & recovery</option></select></label><button className="button" disabled={busy} onClick={()=>{preview!.reset();setDialog('');setNote('Sample records reset.');void load('');}}>Reset sample data</button></PreviewControls>}
+  {demo&&<PreviewControls title="Interactive source marketplace preview" note="Try the sample seller, buyer and review tools. Uploads are simulated; no files are read and no live accounts or payments change."><label className="commerce-field">Preview actor<select value={actor} aria-label="Preview actor" onChange={event=>{const value=event.target.value as Actor;selectTab(value==='BUYER'?'purchases':'releases');setActor(value);setDialog('');setNote('');}}><option value="SELLER">Seller · independent builder</option><option value="BUYER">Buyer · source license</option><option value="OPERATOR">Operator · review & recovery</option></select></label><button className="button" disabled={busy} onClick={()=>{preview!.reset();setDialog('');setNote('Sample records reset.');void load('');}}>Reset sample data</button></PreviewControls>}
   {error&&<div ref={summary} tabIndex={-1} className="commerce-notice error" role="alert"><p>{error}</p><button className="button" disabled={busy} onClick={()=>void load()}>Reload template workspace</button></div>}{note&&<p className="commerce-notice" role="status">{note}</p>}
   {loading&&!authenticated?<p className="commerce-loading" role="status">Loading template workspace…</p>:!authenticated?<div className="commerce-empty"><ShieldCheck size={30} aria-hidden="true"/><h2>Your source workspace is private.</h2><p>Sign in to manage releases and see the licenses you purchased.</p><Link className="button primary" href="/login">Log in</Link><button className="button" onClick={()=>void load()}>Retry</button></div>:demo&&actor==='OPERATOR'?<TemplateOperations demo previewStore={preview!} onChanged={()=>void load()}/>:<Tabs value={tab} onValueChange={selectTab} className="commerce-tabs studio-tabset"><TabsList className="studio-tabs" aria-label="Source workspace areas"><TabsTrigger value="releases">Your releases</TabsTrigger><TabsTrigger value="purchases">Purchases</TabsTrigger></TabsList>
-   <TabsContent value="releases"><div className="commerce-section-heading"><div><p className="commerce-kicker">Seller studio</p><h2>Your template releases</h2><p>{capacity?capacity.used+' / '+capacity.limit+' active · ':''}Three free template publishing slots.</p><Link className="link" href={(demo?'/preview':'/workspace')+'/slots?pool=TEMPLATE'}>Manage template capacity & buy a slot</Link><p>Every version has its own package review. Your existing buyers keep the release they purchased.</p></div><button className="button primary" disabled={busy||(!demo&&!sellerAccount)} onClick={event=>show('create',event.currentTarget)}><Plus size={16} aria-hidden="true"/>Create template</button></div>{!demo&&!sellerAccount&&<p className="commerce-notice">Selling requires a verified, approved builder account and an approved public proof project. Review your <Link href="/workspace">builder workspace</Link> and <Link href="/workspace/trust">repository ownership evidence</Link>.</p>}
+   <TabsContent value="releases"><div className="commerce-section-heading"><div><p className="commerce-kicker">Seller studio</p><h2>Your template releases</h2><p>{capacity?capacity.used+' / '+capacity.limit+' active · ':''}Three free template publishing slots.</p><Link className="link" href={publishingSlotsHref('template',selected,demo)}>Manage template capacity & buy a slot</Link><p>Every version has its own package review. Your existing buyers keep the release they purchased.</p></div><button className="button primary" disabled={busy||(!demo&&!sellerAccount)} onClick={event=>show('create',event.currentTarget)}><Plus size={16} aria-hidden="true"/>Create template</button></div>{!demo&&!sellerAccount&&<p className="commerce-notice">Selling requires a verified, approved builder account and an approved public proof project. Review your <Link href="/workspace">builder workspace</Link> and <Link href="/workspace/trust">repository ownership evidence</Link>.</p>}
     {!owned.items.length?<div className="commerce-empty"><Package size={30} aria-hidden="true"/><h3>Turn your approved work into a useful starting point.</h3><p>Create a listing, upload a safe ZIP with documentation and license notices, then request operator review.</p></div>:<div className="commerce-seller-grid"><nav aria-label="Your templates" className="commerce-template-list">{owned.items.map(item=><button className="commerce-template-item" aria-current={selected===item.id?'true':undefined} disabled={busy} key={item.id} onClick={()=>select(item.id)}><span className="commerce-badge">{templateStatus(item.status)}</span><strong>{item.title}</strong><span>{templatePrice(item.priceMinor)} · {item.version?'v'+item.version:'No release yet'}</span></button>)}<PageControls page={owned} busy={busy} name="releases" onPage={page=>void load('',page,purchases.page)}/></nav>{detail&&<div className="commerce-template-detail"><section className="commerce-section"><div className="commerce-section-heading"><div><p className="commerce-kicker">Private seller record</p><h2>{detail.title}</h2></div><span className="commerce-badge">{templateStatus(detail.status)}</span></div><p>{detail.summary}</p><p className="commerce-prose">{detail.description}</p><dl className="commerce-facts"><div><dt>Price</dt><dd>{templatePrice(detail.priceMinor)}</dd></div><div><dt>Stack</dt><dd>{detail.technology?.replaceAll('_',' ')}</dd></div></dl><details><summary>Listing license terms</summary><p className="commerce-prose">{detail.licenseTerms}</p></details><div className="commerce-actions">{detail.status==='ACTIVE'&&<Link href={'/templates/'+detail.slug} className="button">View public listing <ArrowUpRight size={16} aria-hidden="true"/></Link>}{detail.status==='ARCHIVED'&&!demo&&<button className="button" disabled={busy} onClick={()=>act(()=>post('/me/templates/'+detail.id+'/activate'),'Approved template reactivated using available capacity.')}>Reactivate approved template</button>}{!['ARCHIVED','SUSPENDED'].includes(detail.status)&&<button className="button" disabled={busy} onClick={event=>show('archive',event.currentTarget)}>Archive listing</button>}</div></section>
-     <section className="commerce-section"><div className="commerce-section-heading"><div><p className="commerce-kicker">Immutable reviewed packages</p><h2>Release history</h2></div><FileArchive size={24} aria-hidden="true"/></div>{!detail.versions?.length&&<p className="commerce-muted">No package uploaded yet.</p>}{detail.versions?.slice().sort((a,b)=>new Date(b.createdAt||0).getTime()-new Date(a.createdAt||0).getTime()).map(version=><article className="commerce-version" key={version.id}><div className="commerce-row-heading"><h3>Version {version.version}</h3><span className="commerce-badge">{templateStatus(version.status)}</span></div><p className="commerce-prose">{version.releaseNotes}</p><p className="commerce-muted">{templateDate(version.createdAt)} · {version.entryCount??'—'} files · {version.sizeBytes===undefined?'Size pending':Math.ceil(version.sizeBytes/1024)+' KB'}</p>{version.sha256&&<p className="commerce-digest"><strong>Package SHA-256</strong><code>{version.sha256}</code></p>}{version.reviewReason&&<p className="commerce-notice"><strong>Review note</strong><br/>{version.reviewReason}</p>}<div className="commerce-actions"><button className="button" disabled={busy} onClick={()=>void download('/me/templates/'+detail.id+'/versions/'+version.id+'/package',detail.slug+'-'+version.version+'.zip')}><Download size={16} aria-hidden="true"/>{demo?'Explain sample package':'Download your package'}</button>{canSubmitVersion(version)&&!['ARCHIVED','SUSPENDED'].includes(detail.status)&&<button className="button primary" disabled={busy} onClick={event=>show('submit:'+version.id,event.currentTarget)}>Submit version for review</button>}</div></article>)}</section>
+     <section className="commerce-section">
+      <div className="commerce-section-heading"><div><p className="commerce-kicker">Immutable reviewed packages</p><h2>Release history</h2></div><FileArchive size={24} aria-hidden="true"/></div>
+      {!detail.versions?.length&&<p className="commerce-muted">No package uploaded yet.</p>}
+      {detail.versions?.slice().sort((a,b)=>new Date(b.createdAt||0).getTime()-new Date(a.createdAt||0).getTime()).map(version=><article className="commerce-version" key={version.id}>
+       <div className="commerce-row-heading"><div>
+        <h3>Version {version.version}</h3>
+        <p className="commerce-muted">{detail.status==='ACTIVE'&&version.id===detail.versionId&&version.status==='APPROVED'?'Current public release':version.status==='PENDING'?'Waiting for operator review':'Uploaded '+templateDate(version.createdAt)}</p>
+       </div><span className="commerce-badge">{templateStatus(version.status)}</span></div>
+       {version.reviewReason&&<p className="commerce-notice"><strong>Review note</strong><br/>{version.reviewReason}</p>}
+       <div className="commerce-actions commerce-version-actions">
+        {canSubmitVersion(version)&&!['ARCHIVED','SUSPENDED'].includes(detail.status)&&<button className="button primary" disabled={busy} onClick={event=>show('submit:'+version.id,event.currentTarget)}>Submit version for review</button>}
+        <button className="button" disabled={busy} onClick={()=>void download('/me/templates/'+detail.id+'/versions/'+version.id+'/package',detail.slug+'-'+version.version+'.zip')}><Download size={16} aria-hidden="true"/>{demo?'Explain sample package':'Download your package'}</button>
+       </div>
+       <details>
+        <summary>Release notes and package details</summary>
+        <p className="commerce-prose">{version.releaseNotes}</p>
+        <p className="commerce-muted">{version.entryCount??'—'} files · {version.sizeBytes===undefined?'Size pending':Math.ceil(version.sizeBytes/1024)+' KB'}</p>
+        {version.sha256&&<p className="commerce-digest"><strong>Package SHA-256</strong><code>{version.sha256}</code></p>}
+       </details>
+      </article>)}
+     </section>
      {!['ARCHIVED','SUSPENDED'].includes(detail.status)&&<section className="commerce-section"><div className="commerce-section-heading"><div><p className="commerce-kicker">A new version, a fresh review</p><h2>Upload a release</h2></div><Upload size={22} aria-hidden="true"/></div><p className="commerce-muted">ZIP up to 5 MiB; expanded files up to 25 MiB, 500 entries. Include a README, license and third-party notices, and a supported build manifest. No credentials, binaries, nested archives or unsafe paths. Packages are never executed.</p><PackageForm key={detail.id} demo={demo} busy={busy} onSave={upload}/></section>}
     </div>}</div>}
    </TabsContent>
    <TabsContent value="purchases"><div className="commerce-section-heading"><div><p className="commerce-kicker">Your license library</p><h2>Purchased source</h2><p>The version, license and package digest below are the immutable record of each purchase.</p></div><button className="button" disabled={busy} onClick={()=>void load()}>Refresh purchases</button></div>{demo&&actor==='BUYER'&&<section className="commerce-section commerce-preview-purchase"><p className="commerce-kicker">Try the consent flow</p><h3>Approval portal starter · ₹4,900</h3><p>Review a sample license, then simulate a test capture. No money moves and real source stays unavailable.</p><button className="button primary" disabled={busy||preview!.purchases().some(item=>item.templateId==='sample-template-portal')} onClick={event=>show('sample-buy',event.currentTarget)}>Review sample license</button></section>}
-    {!purchases.items.length?<div className="commerce-empty"><BookOpen size={30} aria-hidden="true"/><h3>Your licenses will live here.</h3><p>Browse a reviewed template, accept its license and complete a verified payment.</p><Link className="button" href="/templates">Explore source templates</Link></div>:<div className="commerce-purchases">{purchases.items.map(item=><article className="commerce-section" key={item.id} data-testid="template-purchase"><div className="commerce-row-heading"><div><p className="commerce-kicker">Version {item.version} · {item.mode==='live'?'Live purchase':'Test / sample purchase'}</p><h3>{item.title}</h3></div><span className="commerce-badge">{templateStatus(item.status)}</span></div><dl className="commerce-facts"><div><dt>Purchase amount</dt><dd>{templatePrice(item.amountMinor)}</dd></div><div><dt>Provider refund</dt><dd>{templatePrice(item.refundedMinor)}</dd></div><div><dt>Recorded</dt><dd>{templateDate(item.createdAt)}</dd></div></dl><details><summary>Purchased license terms</summary><p className="commerce-prose">{item.licenseTerms}</p></details><EducationPurchase purchase={item}/><p className="commerce-digest"><strong>Purchased package SHA-256</strong><code>{item.sha256||'Not yet assigned'}</code></p>{item.dispute&&<p className="commerce-notice"><strong>Concern: {templateStatus(item.dispute.status)}</strong><br/>{item.dispute.reason}</p>}{!eligibleTemplateDownload(item)&&<p className="commerce-muted">{item.mode!=='live'?'Test and sample captures do not grant real source downloads.':'Download is currently unavailable. Refunds, open disputes, account eligibility and package suspension can pause access.'}</p>}<div className="commerce-actions"><button className="button primary" disabled={busy||!eligibleTemplateDownload(item)} onClick={()=>void download('/template-purchases/'+item.id+'/download','getlancer-'+item.version+'.zip')}><Download size={16} aria-hidden="true"/>Download purchased source</button>{!demo&&<button className="button" disabled={busy} onClick={()=>act(()=>post('/template-purchases/'+item.id+'/reconcile'),'Provider payment state refreshed.')}>Refresh provider status</button>}{templateDisputeAvailable(item)&&<button className="button" disabled={busy} onClick={event=>show('dispute:'+item.id,event.currentTarget)}>Raise a purchase concern</button>}</div></article>)}<PageControls page={purchases} busy={busy} name="purchases" onPage={page=>void load(selected,owned.page,page)}/></div>}
+    {!purchases.items.length?<div className="commerce-empty"><BookOpen size={30} aria-hidden="true"/><h3>Your licenses will live here.</h3><p>Browse a reviewed template, accept its license and complete a verified payment.</p><Link className="button" href="/templates">Explore source templates</Link></div>:<div className="commerce-purchases">
+     {purchases.items.map(item=>{
+      const canDownload=eligibleTemplateDownload(item);
+      return <article className="commerce-section" key={item.id} data-testid="template-purchase">
+       <div className="commerce-row-heading"><div><p className="commerce-kicker">Version {item.version} · {item.mode==='live'?'Live purchase':'Test / sample purchase'}</p><h3>{item.title}</h3></div><span className="commerce-badge">{templateStatus(item.status)}</span></div>
+       <dl className="commerce-facts"><div><dt>Purchase amount</dt><dd>{templatePrice(item.amountMinor)}</dd></div><div><dt>Provider refund</dt><dd>{templatePrice(item.refundedMinor)}</dd></div><div><dt>Recorded</dt><dd>{templateDate(item.createdAt)}</dd></div></dl>
+       <div className="commerce-purchase-access">
+        <strong>{canDownload?'Source ready to download':'Source access unavailable'}</strong>
+        <p className="commerce-muted">{purchaseAccessNote(item,canDownload)}</p>
+        <div className="commerce-actions">
+         <button className="button primary" disabled={busy||!canDownload} onClick={()=>void download('/template-purchases/'+item.id+'/download','getlancer-'+item.version+'.zip')}><Download size={16} aria-hidden="true"/>Download purchased source</button>
+         {!demo&&<button className="button" disabled={busy} onClick={()=>act(()=>post('/template-purchases/'+item.id+'/reconcile'),'Provider payment state refreshed.')}>Refresh provider status</button>}
+        </div>
+       </div>
+       <details><summary>Purchased license terms</summary><p className="commerce-prose">{item.licenseTerms}</p></details>
+       <details><summary>{item.mode==='live'&&item.paymentId?'Purchase receipt and payment references':'Purchase record and package details'}</summary>
+        {(item.orderId||item.paymentId)&&<dl className="commerce-facts">
+         {item.orderId&&<div><dt>Provider order reference</dt><dd>{item.orderId}</dd></div>}
+         {item.paymentId&&<div><dt>Provider payment reference</dt><dd>{item.paymentId}</dd></div>}
+        </dl>}
+        <p className="commerce-digest"><strong>Purchased package SHA-256</strong><code>{item.sha256||'Not yet assigned'}</code></p>
+       </details>
+       <EducationPurchase purchase={item}/>
+       {item.dispute&&<p className="commerce-notice"><strong>Concern: {templateStatus(item.dispute.status)}</strong><br/>{item.dispute.reason}</p>}
+       {templateDisputeAvailable(item)&&<div className="commerce-actions"><button className="button" disabled={busy} onClick={event=>show('dispute:'+item.id,event.currentTarget)}>Raise a purchase concern</button></div>}
+      </article>;
+     })}
+     <PageControls page={purchases} busy={busy} name="purchases" onPage={page=>void load(selected,owned.page,page)}/>
+    </div>}
    </TabsContent>
   </Tabs>}
   <Dialog open={!!dialog} onOpenChange={value=>{if(!value&&!busy)setDialog('');}}><DialogContent className={dialog === 'create' ? 'commerce-dialog template-create-dialog' : 'commerce-dialog'} onCloseAutoFocus={event=>{event.preventDefault();opener.current?.focus();}}><DialogHeader><DialogTitle>{dialog==='create'?'Create a source template':dialog.startsWith('submit:')?'Submit this version for review':dialog==='archive'?'Archive this listing':dialog==='sample-buy'?'Review the sample license':'Raise a purchase concern'}</DialogTitle><DialogDescription>{dialog==='create'?'Start with your approved public proof project. Package review happens separately for each release.':dialog.startsWith('submit:')?'Repository evidence, rights consent and package review are required before buyers can access this release.':dialog==='archive'?'Discovery and new purchases stop. Eligible existing purchases keep the version they bought.':dialog==='sample-buy'?'Sample purchase only. No payment is taken and no source archive is downloaded.':'Describe the issue. Opening a concern pauses source delivery and does not automatically issue a refund.'}</DialogDescription></DialogHeader>
@@ -99,6 +171,17 @@ export default function TemplateWorkspace({demo=false}:{demo?:boolean}){
 }
 
 export async function uploadPackage(path:string,body:FormData){return api(path,{method:'POST',body});}
+
+function purchaseAccessNote(purchase:TemplatePurchase,canDownload:boolean){
+ if(canDownload)return 'Download the exact ZIP locked to your purchased version and license.';
+ if(purchase.mode!=='live')return 'Test and sample captures do not grant real source downloads.';
+ if(purchase.status==='DISPUTED'||purchase.dispute?.status==='OPEN')return 'Source access is on hold while the concern is reviewed.';
+ if(purchase.refundedMinor>0)return 'A provider-confirmed refund paused access to this package.';
+ if(purchase.attentionReason)return purchase.attentionReason;
+ if(purchase.status==='CAPTURED')return 'The payment is captured. Source access depends on current account and package eligibility.';
+ if(purchase.status==='REJECTED')return 'The provider rejected this purchase. Refresh provider status before trying again.';
+ return 'Refresh provider status for the latest payment confirmation.';
+}
 
 function PackageForm({demo,busy,onSave}:{demo:boolean;busy:boolean;onSave:(data:FormData)=>Promise<unknown>}){
  const id=useId(),[pending,setPending]=useState(false),[error,setError]=useState(''),[fields,setFields]=useState<Record<string,string>>({}),summary=useRef<HTMLParagraphElement>(null);

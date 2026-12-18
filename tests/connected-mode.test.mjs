@@ -87,7 +87,7 @@ test('connected project search uses one catalogue request and renders only match
     assert.match(html,/Observability Dashboard/);
     assert.doesNotMatch(html,/Actual Builder Product|aria-label="Featured project demos"/);
     assert.ok(html.includes('data-catalog-state="ready"'));
-    assert.ok(html.includes('/products/metrics-console?from=q%3Dobservability%26sort%3Drelevance'));
+    assert.ok(html.includes('href="/products/metrics-console?from=q%3Dobservability"'));
     noDemo(html);
   }finally{items=[];}
 });

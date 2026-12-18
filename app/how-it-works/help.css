@@ -1,0 +1,58 @@
+.help-page > .intro {
+  display: block;
+}
+
+.help-page > section {
+  margin-block-start: 28px;
+}
+
+.help-page > section + section {
+  padding-block-start: 22px;
+  border-top: 1px solid var(--paper-line);
+}
+
+.help-page :is(h2, h3, p) {
+  margin-block: 0 8px;
+}
+
+.help-page .steps {
+  display: grid;
+  gap: 16px;
+  padding-inline-start: 24px;
+}
+
+.help-page .steps p::before {
+  content: none;
+}
+
+.help-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-block-start: 12px;
+}
+
+.help-page a:not(.button) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--paper-action);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.help-task-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 12px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.help-task-links > li {
+  padding: 8px 12px;
+  border: 1px solid var(--paper-line);
+  border-radius: var(--paper-radius-control);
+}

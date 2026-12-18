@@ -15,6 +15,7 @@ import { WorkspaceFrame, PreviewControls } from './workspace-frame';
 import { api, accountApi, ApiError } from '@/lib/api';
 import { collegeCategories, componentLabel } from '@/lib/components';
 import { examples } from '@/lib/catalog';
+import { focusPublishingDraftAnchor, publishingSlotsHref } from '@/lib/publishing';
 import FormErrors from './form-errors';
 import EducationWorkspace from './education-workspace';
 
@@ -56,6 +57,10 @@ export default function CollegeWorkspace({
   const [loading, setLoading] = useState(true);
   const [signedIn, setSignedIn] = useState(false);
   const [busy, setBusy] = useState(false);
+  const resumeDraft = useRef(false);
+  useEffect(()=>{
+    if(!loading&&signedIn&&!resumeDraft.current&&records.length)resumeDraft.current=focusPublishingDraftAnchor('college-context');
+  },[loading,records,signedIn]);
 
   const [productPage, setProductPage] = useState(0);
 
@@ -507,6 +512,13 @@ export default function CollegeWorkspace({
         </p>
       )}
 
+      {signedIn && !editing && (
+        <nav className="kit-actions" aria-label="College workspace views">
+          <a className="button" href="#college-projects-owned">Your educational projects</a>
+          <a className="button" href="#college-releases-reviewed">Reviewed releases</a>
+        </nav>
+      )}
+
       {loading ? (
         <p role="status">
           Loading college projects…
@@ -544,7 +556,7 @@ export default function CollegeWorkspace({
           }
         >
           {!editing && (
-            <section className="kit-record">
+            <section className="kit-record" id="college-projects-owned" tabIndex={-1} style={{scrollMarginTop:'var(--nav-height, 80px)'}}>
               <h2>Your educational projects</h2>
 
               <p>
@@ -571,6 +583,9 @@ export default function CollegeWorkspace({
                 <article
                   className="kit-record"
                   key={r.productId}
+                  id={'college-context-'+r.productId}
+                  tabIndex={-1}
+                  style={{scrollMarginTop:'var(--nav-height, 80px)'}}
                 >
                   <div className="kit-badges">
                     <span>
@@ -600,6 +615,13 @@ export default function CollegeWorkspace({
                       Review: {r.reviewReason}
                     </p>
                   )}
+
+                  {['DRAFT','CHANGES_REQUESTED','REJECTED'].includes(r.status) && (
+                    <p className="muted">Before review, describe the problem, your contribution, the outcome and any prerequisites.</p>
+                  )}
+                  {r.status === 'PENDING' && <p className="muted">Review in progress.</p>}
+                  {r.status === 'APPROVED' && <a className="link" href="#college-releases-reviewed">Prepare a reviewed release</a>}
+                  <Link className="button" href={publishingSlotsHref('college',r.productId,demo)}>Manage capacity for this project</Link>
 
                   <button
                     className="button"

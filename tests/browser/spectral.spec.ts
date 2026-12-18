@@ -30,7 +30,10 @@ test('Search First discovery keeps genuine project navigation, search and legibl
  await expect(page).toHaveURL(/\/products\/stockroom$/);await expect(page.getByRole('heading',{level:1,name:'Stockroom',exact:true})).toBeVisible();
  await page.goto('/');await page.getByRole('textbox',{name:'Search projects',exact:true}).fill('Stockroom');await page.locator('.paper-home-search').getByRole('button',{name:'Search',exact:true}).click();
  await expect(page).toHaveURL(/q=Stockroom/);await expect(page.locator('.paper-project-grid .paper-project')).toHaveCount(1);await fits(page);
- await page.getByRole('link',{name:'Start a project request',exact:true}).click();await expect(page.getByRole('button',{name:'New project request',exact:true})).toBeVisible();
+ const businessHiring = page.getByRole('contentinfo').getByRole('link', {name: 'Business hiring', exact: true});
+ await businessHiring.click();
+ await expect(page).toHaveURL(/\/preview\/business$/);
+ await expect(page.getByRole('button', {name: 'New project request', exact: true})).toBeVisible();
  expect(errors).toEqual([]);
 });
 

@@ -1,3 +1,30 @@
+.personal-next-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: 12px;
+  margin-block: 0 24px;
+}
+
+body .studio-shell.paper-studio .personal-next-steps > .next-action {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+body .studio-shell.paper-studio .personal-next-steps:has(> :nth-child(2)) > .next-action {
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 12px;
+}
+
+body .studio-shell.paper-studio .personal-next-steps .next-action-caption {
+  display: none;
+}
+
+.studio-shell .personal-task-destination {
+  scroll-margin-block-start: calc(var(--nav-height, 80px) + 12px);
+}
+
 .personal-workspace .personal-workspace-tabs.workspace-tabs {
   gap: 8px;
   margin-bottom: 0;
