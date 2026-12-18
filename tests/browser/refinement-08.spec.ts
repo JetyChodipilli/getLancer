@@ -8,8 +8,14 @@ test('administration shows queue priority, age and links ahead of the trend on a
  await expect(queue.getByRole('link',{name:/Unresolved reports.*High priority/})).toBeVisible();
  await expect(queue.locator('time').first()).toBeVisible();
  await expect(trend).toBeVisible();
- expect((await queue.boundingBox())!.y).toBeLessThan((await trend.boundingBox())!.y);
- expect(await queue.evaluate(node=>Boolean(node.compareDocumentPosition(document.querySelector('.admin-trend')!)&Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+ await expect.poll(async()=>{
+  const [queueBox,trendBox]=await Promise.all([queue.boundingBox(),trend.boundingBox()]);
+  return queueBox!==null&&trendBox!==null&&queueBox.y<trendBox.y;
+ },{message:'The queue should appear above the trend on a phone'}).toBe(true);
+ await expect.poll(()=>queue.evaluate(node=>{
+  const trend=node.ownerDocument.querySelector('.admin-trend');
+  return !!trend&&Boolean(node.compareDocumentPosition(trend)&Node.DOCUMENT_POSITION_FOLLOWING);
+ }),{message:'The queue should precede the trend in reading order'}).toBe(true);
 });
 
 test('report decision returns to its filtered queue and the case link opens recorded history',async({page})=>{
