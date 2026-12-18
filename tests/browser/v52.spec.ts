@@ -1,4 +1,4 @@
-import {test,expect,type Page} from '@playwright/test';
+import {test,expect,type Locator,type Page} from '@playwright/test';
 import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {createHash} from 'node:crypto';
@@ -17,6 +17,13 @@ async function access(page:Page){let failure=0,invalid:unknown=null;const mutati
  return {deny:()=>{failure=403;},outage:()=>{failure=503;},malformed:(value:unknown)=>{invalid=value;},mutations};
 }
 async function reflow(page:Page){expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);}
+async function expectBelowHeader(page:Page,target:Locator){
+ await expect(target).toBeInViewport({ratio:1});
+ await expect.poll(async()=>{
+  const [header,box]=await Promise.all([page.getByRole('banner').boundingBox(),target.boundingBox()]);
+  return !!header&&!!box&&box.y>=header.y+header.height;
+ },{message:'The sticky header must leave '+target+' unobstructed'}).toBe(true);
+}
 async function scan(page:Page){
  await page.evaluate(axe);
  // Measure hit targets after keyboard focus finishes scrolling past the sticky header.
@@ -55,7 +62,28 @@ for(const width of [320,390,768,1024,1440])test('operator evidence stays readabl
 
 test('revoked MFA and configured backend outage clear every previous operator count and focus the error',async({page})=>{
  const fixture=await access(page);fixture.deny();await page.getByRole('button',{name:'Refresh operations',exact:true}).click();await expect(page.getByRole('alert')).toBeFocused();await expect(page.getByRole('alert')).toContainText('Recent administrator MFA has expired.');await expect(page.getByRole('heading',{name:'Admitted runtime provisioning',exact:true})).toHaveCount(0);await expect(page.locator('.operations-funnels')).toHaveCount(0);await expect(page.getByText('87.50%',{exact:true})).toHaveCount(0);
- fixture.outage();await page.getByRole('button',{name:'Retry operator connection',exact:true}).click();await expect(page.getByRole('alert')).toBeFocused();await expect(page.getByRole('alert')).toContainText('configured backend is unavailable');await expect(page.getByText('Sample interface · No real release evidence',{exact:true})).toHaveCount(0);await expect(page.locator('.operations-runtime')).toHaveCount(0);expect(fixture.mutations).toEqual([]);await reflow(page);await scan(page);
+ fixture.outage();
+ const retry=page.getByRole('button',{name:'Retry operator connection',exact:true});
+ await retry.evaluate(node=>node.scrollIntoView({block:'center',behavior:'instant'}));
+ await retry.click();
+ const notice=page.getByRole('alert');
+ await expect(notice).toBeFocused();
+ await expect(notice).toContainText('configured backend is unavailable');
+ await expectBelowHeader(page,notice);
+ const breadcrumb=page.getByRole('navigation',{name:'Breadcrumb'}).getByRole('link',{name:'Workspace',exact:true});
+ await expectBelowHeader(page,breadcrumb);
+ await expect(page.getByText('Sample interface · No real release evidence',{exact:true})).toHaveCount(0);await expect(page.locator('.operations-runtime')).toHaveCount(0);expect(fixture.mutations).toEqual([]);await reflow(page);await scan(page);
+});
+
+test('on short screens the focused operations error starts below the sticky header',async({page})=>{
+ await page.setViewportSize({width:375,height:360});
+ const fixture=await access(page);
+ fixture.deny();
+ await page.getByRole('button',{name:'Refresh operations',exact:true}).click();
+ const notice=page.getByRole('alert');
+ await expect(notice).toBeFocused();
+ const heading=notice.getByRole('heading',{name:'Operations evidence unavailable'});
+ await expectBelowHeader(page,heading);
 });
 
 test('malformed current response clears previous records without showing sample or false success',async({page})=>{

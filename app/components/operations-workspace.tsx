@@ -14,7 +14,18 @@ type EvidenceIssue={kind:'access'|'stale'|'unavailable';message:string};
 export default function OperationsWorkspace({sample=false}:{sample?:boolean}){
  const [snapshot,setSnapshot]=useState<OperationsSnapshot|null>(null),[loading,setLoading]=useState(!sample),[issue,setIssue]=useState<EvidenceIssue|null>(null),[mode,setMode]=useState('ALL_MODES'),[cohortPage,setCohortPage]=useState(0);
  const alive=useRef(true),generation=useRef(0),controller=useRef<AbortController|null>(null),summary=useRef<HTMLDivElement>(null);
- useEffect(()=>{if(issue)summary.current?.focus();},[issue]);
+ useEffect(()=>{
+  const notice=summary.current;
+  if(!issue||!notice)return;
+  notice.focus({preventScroll:true});
+  // A retry can leave the breadcrumb behind the sticky header. Keep the page
+  // heading and error together when they fit, otherwise prioritize the error.
+  if(notice.getBoundingClientRect().bottom+window.scrollY<=window.innerHeight){
+   window.scrollTo({top:0,behavior:'instant'});
+  }else{
+   notice.scrollIntoView({block:'start',behavior:'instant'});
+  }
+ },[issue]);
  useEffect(()=>{const epoch=generation;alive.current=true;if(!sample)void load();return()=>{alive.current=false;epoch.current++;controller.current?.abort();};},[sample]);
  useEffect(()=>{if(!snapshot)return;const timer=setTimeout(()=>{setSnapshot(null);setIssue({kind:'stale',message:'This snapshot has expired. Refresh to check current operator authority and evidence.'});},Math.max(0,Date.parse(snapshot.window.to)+operationsFreshnessMs-Date.now()));return()=>clearTimeout(timer);},[snapshot]);
  async function load(){
