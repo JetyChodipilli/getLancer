@@ -142,9 +142,9 @@ function WorkspaceMenus({path, preview, operator, tab}: WorkspaceNavigationProps
   }
 
   function hover(event: PointerEvent<HTMLButtonElement>, id: Area) {
-    // Use the pointer that entered the button. The primary input may be touch
-    // even when a mouse is attached, and headless engines can report no hover.
-    if (event.pointerType !== 'mouse') return;
+    // Closing a dialog can uncover a trigger under a stationary cursor and fire
+    // pointerenter. Only open on actual mouse movement, including on hybrids.
+    if (event.pointerType !== 'mouse' || event.buttons !== 0) return;
     clearTimeout(timer.current);
     if (open?.via === 'button' || open?.id === id) return;
     const button = event.currentTarget;
@@ -204,7 +204,7 @@ function WorkspaceMenus({path, preview, operator, tab}: WorkspaceNavigationProps
         <button type="button" aria-expanded={open?.id === area} aria-controls={open?.id === area ? 'workspace-menu-' + area : undefined}
           aria-current={activeArea === area ? (currentOverview ? 'page' : 'location') : undefined}
           aria-describedby={activeArea === area && activeTool ? 'workspace-current-tool' : undefined}
-          onClick={event => toggle(area, event.currentTarget)} onKeyDown={event => keyDown(event, area)} onPointerEnter={event => hover(event, area)}
+          onClick={event => toggle(area, event.currentTarget)} onKeyDown={event => keyDown(event, area)} onPointerMove={event => hover(event, area)}
           onPointerLeave={() => clearTimeout(timer.current)}>
           <NavIcon name={areaIcons[area]}/><span>{areaNames[area]}</span><ChevronDown className="studio-area-chevron" size={14} aria-hidden="true"/>
         </button>

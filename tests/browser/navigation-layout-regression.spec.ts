@@ -26,6 +26,29 @@ test('workspace directories put category headings above full-width links on phon
   expect(row!.y).toBeGreaterThanOrEqual(title!.y + title!.height);
 });
 
+test('closing a workspace dialog under a stationary pointer leaves the navigation closed', async ({page}) => {
+  await page.setViewportSize({width: 375, height: 812});
+  await page.emulateMedia({reducedMotion: 'reduce'});
+  await page.clock.install();
+  await page.goto('/preview/business');
+  const teams = page.getByRole('navigation', {name: 'Workspace navigation'}).getByRole('button', {name: 'Teams', exact: true});
+  const position = await teams.evaluate(node => {
+    const box = node.getBoundingClientRect();
+    return {x: box.left + box.width / 2, y: box.top + box.height / 2};
+  });
+  const create = page.getByRole('button', {name: 'New project request', exact: true});
+  await create.click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.mouse.move(position.x, position.y);
+  await page.keyboard.press('Escape');
+  await expect(create).toBeFocused();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await page.clock.fastForward(300);
+  await expect(teams).toHaveAttribute('aria-expanded', 'false');
+  await create.click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+});
+
 test('workspace pointer menus close off the navbar and keep the current area distinct', async ({page, hasTouch}) => {
   await page.emulateMedia({reducedMotion: 'reduce'});
   await page.goto('/preview/teams?tab=activity');
