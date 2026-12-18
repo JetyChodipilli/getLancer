@@ -17,7 +17,20 @@ async function access(page:Page){let failure=0,invalid:unknown=null;const mutati
  return {deny:()=>{failure=403;},outage:()=>{failure=503;},malformed:(value:unknown)=>{invalid=value;},mutations};
 }
 async function reflow(page:Page){expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);}
-async function scan(page:Page){await page.evaluate(axe);const violations=await page.evaluate(async()=> (window as unknown as {axe:{run:(element:Element|null,options:unknown)=>Promise<AxeResult>}}).axe.run(document.querySelector('main'),{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa','wcag22aa']}}));expect(violations.violations.filter(row=>['serious','critical'].includes(row.impact)).map(row=>({id:row.id,targets:row.nodes.map(node=>node.target)}))).toEqual([]);}
+async function scan(page:Page){
+ await page.evaluate(axe);
+ // Measure hit targets after keyboard focus finishes scrolling past the sticky header.
+ await page.evaluate(async()=>{
+  const frame=()=>new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
+  let previous=scrollY;
+  for(let stable=0;stable<3;){
+   await frame();
+   stable=scrollY===previous?stable+1:0;
+   previous=scrollY;
+  }
+ });
+ const violations=await page.evaluate(async()=> (window as unknown as {axe:{run:(element:Element|null,options:unknown)=>Promise<AxeResult>}}).axe.run(document.querySelector('main'),{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa','wcag22aa']}}));expect(violations.violations.filter(row=>['serious','critical'].includes(row.impact)).map(row=>({id:row.id,targets:row.nodes.map(node=>node.target)}))).toEqual([]);
+}
 
 test('operational schema rejects stale, missing, negative and invented denominator claims',()=>{
  const now=Date.now(),value=snapshot(now);expect(operationsSnapshot(value,now).runtime.pending).toBe(2);
@@ -34,7 +47,6 @@ for(const width of [320,390,768,1024,1440])test('operator evidence stays readabl
  await expect(page.locator('.operations-runtime').first()).toContainText('87.50%');await expect(page.locator('.operations-runtime').first()).toContainText('80.00%');await expect(page.getByText('No eligible observations',{exact:true})).toBeVisible();
  const filter=page.getByLabel('Observation mode',{exact:true});await filter.focus();await expect(filter).toBeFocused();expect(Number(await filter.evaluate(element=>getComputedStyle(element).fontSize.replace('px','')))).toBeGreaterThanOrEqual(16);expect((await filter.boundingBox())!.height).toBeGreaterThanOrEqual(44);
  await filter.selectOption('TEST');await expect(page.locator('.operations-funnels article')).toHaveCount(1);await expect(page.locator('.operations-funnels article')).toContainText('test · Version source-2');
- // Focusing the filter scrolls the evidence links past the sticky header.
  await expect(filter).toBeInViewport({ratio:1});
  await reflow(page);await scan(page);
  expect((await page.getByRole('button',{name:'Refresh operations',exact:true}).boundingBox())!.height).toBeGreaterThanOrEqual(44);expect(fixture.mutations).toEqual([]);
