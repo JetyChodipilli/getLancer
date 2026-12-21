@@ -1,5 +1,6 @@
 import {test,expect,type Page} from '@playwright/test';
 import {build} from 'esbuild';
+import {mountAccountFixture} from './account-fixture';
 
 type Call={path:string;method:string};
 type Pending=Call&{resolve(body:unknown,status?:number):void};
@@ -24,7 +25,7 @@ async function mount(page:Page,kind:'saved'|'reviews'|'history',initialPage:unkn
   plugin.onResolve({filter:/^next\/link$/},()=>({path:'link',namespace:'fixture'}));
   plugin.onLoad({filter:/.*/,namespace:'fixture'},()=>({contents:'export default function Link({href,children,...props}){return <a href={href} {...props}>{children}</a>}',loader:'jsx',resolveDir:process.cwd()}));
  }}]})).outputFiles[0].text;
- await page.setContent('<div id="root"></div>');await page.addScriptTag({content});
+ await mountAccountFixture(page,content);
 }
 async function respond(page:Page,path:string,body:unknown,status=200,method='GET'){
  await expect.poll(()=>page.evaluate(({path,method})=>(window as unknown as HarnessWindow).pending.some(call=>call.path===path&&call.method===method),{path,method})).toBe(true);

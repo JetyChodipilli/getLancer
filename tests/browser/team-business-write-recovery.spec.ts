@@ -1,5 +1,6 @@
 import {test,expect,type Locator,type Page} from '@playwright/test';
 import {build} from 'esbuild';
+import {mountAccountFixture} from './account-fixture';
 
 type Kind='team'|'business';
 type RecoveryState={mode:'success'|'lost'|'invalid'|'refresh-failure';writes:number;saved:number;holdRead:boolean;failNextRead?:boolean;releaseRead?:()=>void};
@@ -26,7 +27,7 @@ async function mount(page:Page,kind:Kind){
   plugin.onResolve({filter:/^next\/link$/},()=>({path:'link',namespace:'fixture'}));
   plugin.onLoad({filter:/.*/,namespace:'fixture'},()=>({contents:'export default function Link({children,prefetch,...props}){return <a {...props}>{children}</a>}',loader:'jsx',resolveDir:process.cwd()}));
  }}]})).outputFiles[0].text;
- await page.setContent('<div id="root"></div>');await page.addScriptTag({content:script});
+ await mountAccountFixture(page,script);
  await expect(page.getByRole('heading',{name:kind==='team'?'Northstar Studio':'Customer approval portal',exact:true})).toBeVisible();
 }
 async function creation(page:Page,kind:Kind,name='Recovery workspace'){
