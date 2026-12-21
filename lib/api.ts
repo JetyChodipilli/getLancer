@@ -5,6 +5,76 @@ export class ApiError extends Error {
  }
 }
 
+// Only the routing key is visible to JS. Authentication and MFA credentials
+// stay in HttpOnly cookies, selected by the same-origin API proxy.
+const tabStorageKey = 'getlancer.tab';
+let currentTab: Promise<string> | undefined;
+let activeKey: string | undefined;
+let signedIn = false;
+
+/** For native media elements rendered after a private API response. */
+export function currentTabId() { return activeKey; }
+
+function newTabKey() {
+ const bytes = crypto.getRandomValues(new Uint8Array(16));
+ return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+function holdTab(id: string, release?: () => void) {
+ const storage = window.sessionStorage;
+ storage.setItem(tabStorageKey, id);
+ window.addEventListener('pagehide', event => {
+  currentTab = undefined;
+  activeKey = undefined;
+  release?.();
+  // A history snapshot could still contain private data after logout or
+  // replacement of the account in this tab. Never resume it as the new user.
+  if (event.persisted && signedIn) {
+   document.documentElement.style.visibility = 'hidden';
+   window.addEventListener('pageshow', () => window.location.reload(), {once: true});
+  }
+ }, {once: true});
+ return id;
+}
+
+async function claimTab(): Promise<string> {
+ const storage = window.sessionStorage;
+ const saved = storage.getItem(tabStorageKey);
+ const key = saved && /^[a-f0-9]{32}$/.test(saved) ? saved : newTabKey();
+ const locks = window.navigator.locks;
+ // A duplicate tab or an opened window can start with a copy of sessionStorage.
+ // The active document owns the key until navigation, including across refresh.
+ if (!locks) {
+  let copy = false;
+  try { copy = !!saved && window.opener?.sessionStorage.getItem(tabStorageKey) === saved; } catch { /* cross-origin opener */ }
+  return holdTab(copy ? newTabKey() : key);
+ }
+ return new Promise<string>((resolve, reject) => {
+  function claim(id: string) {
+   void locks.request('getlancer.tab.' + id, {ifAvailable: true}, lock => {
+    if (!lock) { claim(newTabKey()); return; }
+    return new Promise<void>(release => resolve(holdTab(id, release)));
+   }).catch(reject);
+  }
+  claim(key);
+ });
+}
+
+export async function tabHeaders(init?: HeadersInit): Promise<Headers> {
+ const headers = new Headers(init);
+ if (typeof window !== 'undefined') {
+  try {
+   currentTab ??= claimTab();
+   activeKey = await currentTab;
+   headers.set('X-GetLancer-Tab', activeKey);
+  } catch {
+   currentTab = undefined;
+   throw new ApiError('Allow site storage and reload this tab to sign in.','TAB_STORAGE_UNAVAILABLE',0);
+  }
+ }
+ return headers;
+}
+
 /** Bind retained private state to its session actor; this header never selects an account. */
 export function accountApi(accountId:string|null|undefined,path:string,init?:RequestInit):ReturnType<typeof api>;
 export function accountApi<T>(accountId:string|null|undefined,path:string,init?:RequestInit):Promise<T>;
@@ -29,7 +99,7 @@ function record(value:unknown):value is Record<string,unknown>{return Boolean(va
 function text(value:unknown,max:number){return typeof value==='string'&&value.trim()?value.trim().slice(0,max):undefined;}
 
 export async function api(path:string,init:RequestInit={}){
- const headers=new Headers(init.headers);
+ const headers=await tabHeaders(init.headers);
  if(!(init.body instanceof FormData)&&!headers.has('Content-Type'))headers.set('Content-Type','application/json');
  if(!headers.has('Accept'))headers.set('Accept','application/json');
  if(!headers.has('X-Requested-With'))headers.set('X-Requested-With','getlancer');
@@ -61,5 +131,6 @@ export async function api(path:string,init:RequestInit={}){
   throw new ApiError(message,text(detail.code,100)||'REQUEST_FAILED',response.status,text(detail.requestId,200)||headerReference,internal?{}:fields as Record<string,string>);
  }
  if(body===null||typeof body!=='object')throw new ApiError('The server response could not be confirmed. Refresh the saved record before retrying.','INVALID_RESPONSE',502,headerReference);
+ if(path==='/me' && body.id) signedIn=true;
  return body;
 }

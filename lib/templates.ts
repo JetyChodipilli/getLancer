@@ -36,7 +36,9 @@ export function loadTemplateCheckout():Promise<CheckoutConstructor>{
 /** ZIP attachments are requested only after an explicit owner, operator or entitled-buyer action. */
 export async function downloadTemplateSource(path:string,filename='getlancer-source.zip',method:'GET'|'POST'='GET',options:{accountId?:string;isCurrent?:()=>boolean}={}){
  const current=options.isCurrent||(()=>true);if(!current())return;
- const headers=new Headers({'X-Requested-With':'getlancer'});if(options.accountId)headers.set('X-GetLancer-Account',options.accountId);
+ const headers=typeof window==='undefined' ? new Headers() : await (await import('./api')).tabHeaders();
+ if(!current())return;
+ headers.set('X-Requested-With','getlancer');if(options.accountId)headers.set('X-GetLancer-Account',options.accountId);
  const response=await fetch('/api/v1'+path,{method,credentials:'same-origin',headers});
  if(!response.ok){const body=await response.json().catch(()=>({}));throw Object.assign(Error(body.error?.message||'Source access is unavailable. Refresh your account and purchase status.'),{status:response.status,code:body.error?.code||'SOURCE_UNAVAILABLE'});}
  if(!response.headers.get('Content-Type')?.includes('application/zip'))throw Error('The source response could not be verified. No file was saved.');

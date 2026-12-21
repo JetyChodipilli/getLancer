@@ -2,7 +2,7 @@
 
 import {useEffect,useRef,useState} from 'react';
 import {Download,FileCheck2,ShieldCheck} from 'lucide-react';
-import {api,ApiError} from '@/lib/api';
+import {api,ApiError,tabHeaders} from '@/lib/api';
 import {templatePrice,templateStatus,type SourceTemplate,type TemplatePage,type TemplatePurchase,type TemplateVersion} from '@/lib/templates';
 import type {createTemplatePreview} from '@/lib/template-preview';
 import {Field,TeamForm} from './workspace-form';
@@ -31,7 +31,9 @@ export default function TemplateOperations({demo=false,previewStore,onChanged,re
   const run=++generation.current;setBusy(true);
   try{
    const actor:{id:string}=await request('/me');if(run!==generation.current)return;
-   const response=await fetch('/api/v1/admin/templates/'+template.id+'/versions/'+version.id+'/package',{credentials:'same-origin',headers:{'X-Requested-With':'getlancer','X-GetLancer-Account':actor.id}});
+   const headers=await tabHeaders({'X-Requested-With':'getlancer','X-GetLancer-Account':actor.id});
+   if(run!==generation.current)return;
+   const response=await fetch('/api/v1/admin/templates/'+template.id+'/versions/'+version.id+'/package',{credentials:'same-origin',headers});
    if(!response.ok){const body=await response.json().catch(()=>({}));throw new ApiError(body.error?.message||'Source access is unavailable.',body.error?.code||'SOURCE_UNAVAILABLE',response.status,body.error?.requestId);}
    if(!response.headers.get('Content-Type')?.includes('application/zip'))throw Error('The source response could not be verified. No file was saved.');
    const blob=await response.blob();if(blob.size>5*1024*1024)throw Error('The source exceeds the approved package limit. No file was saved.');

@@ -6,7 +6,7 @@ import {ArrowUpRight,CheckCircle2,FileArchive,RefreshCw,ShieldCheck,Upload} from
 import {Card,CardContent,CardHeader} from '@/components/ui/card';
 import {Badge} from '@/components/ui/badge';
 import {Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle} from '@/components/ui/dialog';
-import {api,ApiError} from '@/lib/api';
+import {api,ApiError,tabHeaders} from '@/lib/api';
 import {createHostingPreview,hostedDemoUrl,hostingAttention,hostingBytes,hostingCanPublish,hostingDate,hostingLabel,hostingLimits,hostingPage,validateHostingUpload,type HostedDemo,type HostingConfiguration,type HostingPage,type HostingSource} from '@/lib/hosting';
 import {Field,TeamForm} from './workspace-form';
 import {PreviewControls,WorkspaceFrame} from './workspace-frame';
@@ -15,7 +15,9 @@ import '@/app/hosting.css';
 const empty=<T,>()=>hostingPage<T>([]);
 const post=(path:string,body:unknown={})=>api(path,{method:'POST',body:JSON.stringify(body)});
 async function binaryRequest(path:string,init:RequestInit={}){
-  const response=await fetch('/api/v1'+path,{...init,credentials:'same-origin',headers:{'X-Requested-With':'getlancer',...init.headers}});
+  const headers=await tabHeaders(init.headers);
+  headers.set('X-Requested-With','getlancer');
+  const response=await fetch('/api/v1'+path,{...init,credentials:'same-origin',headers});
   if(!response.ok){const body=await response.json().catch(()=>({}));throw new ApiError(body.error?.message||'The package request failed.',body.error?.code||'REQUEST_FAILED',response.status,body.error?.requestId,body.error?.fieldErrors||{});}
   return response;
 }

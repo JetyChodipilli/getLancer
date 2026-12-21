@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHmac} from 'node:crypto';
-import {test,expect,type Page} from './test';
+import {call,test,expect,type Page} from './test';
 import {readEnvironment} from '../../scripts/local-config.mjs';
 import {sourceFixture} from '../../scripts/ci-source-fixture.mjs';
 
@@ -22,7 +22,6 @@ async function login(page:Page,actor:'client'|'builder'|'admin'){
  if(actor==='admin'){await page.getByLabel('Authenticator code',{exact:true}).fill(totp());await page.getByRole('button',{name:'Verify and log in',exact:true}).click();}
  await expect(page).toHaveURL(/\/workspace$/);
 }
-const call=(page:Page,path:string,body?:unknown)=>page.request.fetch('/api/v1'+path,{method:body?'POST':'GET',data:body,headers:{Origin:'http://localhost:3000','X-Requested-With':'getlancer'}});
 async function reflow(page:Page){expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width+1);}
 
 test('real private ZIP release, MFA review and the payment hold preserve isolation',async({page,browser},info)=>{

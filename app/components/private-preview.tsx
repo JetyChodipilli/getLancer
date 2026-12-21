@@ -6,6 +6,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import ExternalLink from '@/app/components/external-link';
 import { api } from '@/lib/api';
+import { tabMediaUrl } from '@/lib/private-media';
 import { safeExternalUrl } from '@/lib/safe-url';
 
 type ProjectMedia = {
@@ -99,7 +100,7 @@ function PreviewForProject({
           {project.media.map((media) => (
             <Image
               key={media.id}
-              src={media.url}
+              src={tabMediaUrl(media.url)}
               alt={media.alt ?? ''}
               width={1200}
               height={675}

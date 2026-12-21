@@ -25,7 +25,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 
-import {api,ApiError} from '@/lib/api';
+import {api,ApiError,tabHeaders} from '@/lib/api';
 
 import {
   hostingAttention,
@@ -196,10 +196,10 @@ export default function HostingOperations({
         '/api/v1/admin/hosting/'+record.id+'/package',
         {
           credentials:'same-origin',
-          headers:{
+          headers:await tabHeaders({
             'X-Requested-With':'getlancer',
             'X-GetLancer-Account':actor.id
-          }
+          })
         }
       );
 

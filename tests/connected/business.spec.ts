@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHmac} from 'node:crypto';
 import {setTimeout as delay} from 'node:timers/promises';
-import {test,expect,type Page} from './test';
+import {call,test,expect,type Page} from './test';
 import {readEnvironment} from '../../scripts/local-config.mjs';
 
 const fixture=JSON.parse(readFileSync('.ci-connected.json','utf8'));
@@ -33,9 +33,6 @@ async function login(page:Page,actor:'client'|'manager'|'builder'|'admin'){
  await page.goto('/workspace/business');
  await expect(page.getByRole('button',{name:'Create business',exact:true})).toBeVisible();
  await expect(page.getByText('Interactive business preview',{exact:true})).toHaveCount(0);
-}
-async function call(page:Page,path:string,data?:unknown,method=data?'POST':'GET'){
- return page.request.fetch('/api/v1'+path,{method,data,headers:{Origin:'http://localhost:3000','X-Requested-With':'getlancer'}});
 }
 async function reflow(page:Page){
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width+1);
