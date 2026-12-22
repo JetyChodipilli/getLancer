@@ -9,9 +9,9 @@
       "summary": "A reactive form with validation and local save feedback.",
       "primaryFile": "src/App.vue",
       "compiler": "@vue/compiler-sfc 3.5.43",
-      "previewSha256": "5619abbb4e786d99c4c4a1f303219a9c1b5157353abc15f4970744eace8045ef",
-      "sourceSha256": "f97e1a4d8e4b51b8f61ba515185ac67b8f66902205ab7347f779bb4c8ed95428",
-      "archiveSha256": "af8c1396cd9998a895a766e372b1aa476d2817fc819d3739c79bc5862542e5ba",
+      "previewSha256": "7a0c0ecf0716b86b61cb87913e9d398bbbdb31fff539f92029bfcb9d267706fd",
+      "sourceSha256": "6ebceb4bca488d3a80e779d1799d92286e00cfb7e1b52ec16ee0d809918db2a0",
+      "archiveSha256": "33d2636519bce116a5abf86edf0809aec6b9d31d09400e16aa70d58aaebe8885",
       "sourceUrl": "/components/frameworks/source/vue",
       "previewUrl": "/components/frameworks/preview/vue",
       "files": [
@@ -57,8 +57,8 @@
         },
         {
           "name": "src/style.css",
-          "sha256": "3f15b64c681bdc3ae01c1915b927126865624d9c96f282580d2d3bdd0a93fb6e",
-          "bytes": 1809
+          "sha256": "66b0fb65f594fbafa619634dc656a6dec78936dec9cd16bd545e2e9fa5d39ae2",
+          "bytes": 2656
         },
         {
           "name": "THIRD_PARTY_LICENSES.md",
@@ -80,9 +80,9 @@
       "summary": "A filtered list with reactive completion state.",
       "primaryFile": "src/App.svelte",
       "compiler": "svelte/compiler 5.57.2",
-      "previewSha256": "58417a7e33dc6f7825d8a924ac224700b090d60184af95696638bd62f739c8b3",
-      "sourceSha256": "650925daad2c173df399a698e518311cc4f5e51fd67063b3cda18c9455decc0a",
-      "archiveSha256": "3a43d9e4b91a1f6f3def87d5c6768d4c65fa6b0309d3c4026f630e634cb10197",
+      "previewSha256": "ad59f682224554b57f40fe89a461cd9678aa6c9780aa7bdc88f8e656e5a6bd6b",
+      "sourceSha256": "86b056cda6c7db15dced25331f38f476530cffd47a8d9bc9efb0f4b5ca464a9e",
+      "archiveSha256": "3d4c4e32e6c27715071f70b8da54a6832b3398bc1cafcdce89d877b22e3221b3",
       "sourceUrl": "/components/frameworks/source/svelte",
       "previewUrl": "/components/frameworks/preview/svelte",
       "files": [
@@ -128,8 +128,8 @@
         },
         {
           "name": "src/style.css",
-          "sha256": "3f15b64c681bdc3ae01c1915b927126865624d9c96f282580d2d3bdd0a93fb6e",
-          "bytes": 1809
+          "sha256": "66b0fb65f594fbafa619634dc656a6dec78936dec9cd16bd545e2e9fa5d39ae2",
+          "bytes": 2656
         },
         {
           "name": "THIRD_PARTY_LICENSES.md",
@@ -151,9 +151,9 @@
       "summary": "A standalone component with signals and checked-state feedback.",
       "primaryFile": "src/app.ts",
       "compiler": "@angular/compiler-cli 20.3.34 · AOT",
-      "previewSha256": "2af4d61f847bd52b14fa158f32db575f5c89d2b4f3696ad847db5e26fcb92bcd",
-      "sourceSha256": "cfca1410e08561f2904a6ff1518e96fe4f25d99ef23d916214007afe78f0f5ba",
-      "archiveSha256": "a2fc950ea9f9c2875421aec3489dc2282a620d168b146d780c6d1dc213397d5c",
+      "previewSha256": "1fdb654cca7d09d27b439a10824c4c2625215fa7b3f5d71ab5b76b02025aaf9a",
+      "sourceSha256": "855667c2e4c047ca0169081e6f3db7a1053be09d8763d18e2f1c0ec323edc1bd",
+      "archiveSha256": "6135ae19e4b35e57e2e89f37428155c6b61577a37d4821e60ea4e43787506d79",
       "sourceUrl": "/components/frameworks/source/angular",
       "previewUrl": "/components/frameworks/preview/angular",
       "files": [
@@ -199,8 +199,8 @@
         },
         {
           "name": "src/style.css",
-          "sha256": "3f15b64c681bdc3ae01c1915b927126865624d9c96f282580d2d3bdd0a93fb6e",
-          "bytes": 1809
+          "sha256": "66b0fb65f594fbafa619634dc656a6dec78936dec9cd16bd545e2e9fa5d39ae2",
+          "bytes": 2656
         },
         {
           "name": "THIRD_PARTY_LICENSES.md",
