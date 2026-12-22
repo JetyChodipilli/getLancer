@@ -1,7 +1,7 @@
 {
   "schema": 2,
-  "reviewedAt": "2026-12-15",
-  "expiresAt": "2026-12-22T00:00:00Z",
+  "reviewedAt": "2026-12-22",
+  "expiresAt": "2026-12-29T00:00:00Z",
   "findings": [
     {
       "path": "backend/src/main/java/com/getlancer/admin/AdminController.java",
