@@ -38,6 +38,36 @@ test('IoT independently opened pages use unique topics and bounded message histo
  for(let position=0;position<21;position++)await readings(page,String(position));await expect(page.locator('.iot-message-list>li')).toHaveCount(20);await expect(page.getByRole('list',{name:'Published messages',exact:true})).toHaveAttribute('tabindex','0');await expect(page.getByRole('list',{name:'Session events',exact:true})).toHaveAttribute('tabindex','0');await expect(page.locator('.iot-event-list>li')).toHaveCount(20);await expect(page.getByTestId('iot-sequence')).toHaveText('21');await reflow(page);
 });
 
+test('framework selection, viewport controls and native examples share the site palette',async({page})=>{
+ await page.goto('/components/frameworks');
+ const palette=await page.locator('.framework-shell').evaluate(shell=>{
+  const sample=document.createElement('span');
+  shell.append(sample);
+  const color=(name:string)=>{
+   sample.style.color='var(--paper-'+name+')';
+   return getComputedStyle(sample).color;
+  };
+  const colors={action:color('action'),ink:color('ink'),soft:color('soft')};
+  sample.remove();
+  return colors;
+ });
+ await expect(page.locator('.framework-button.primary')).toHaveCSS('background-color',palette.action);
+ for(const entry of index.items){
+  const card=page.locator('.framework-card').filter({hasText:entry.label});
+  await card.click();
+  await expect(card).toHaveCSS('background-color',palette.soft);
+  await expect(card.locator('.framework-language')).toHaveCSS('background-color',palette.action);
+  const preview=page.frameLocator('.framework-stage iframe');
+  await expect(preview.locator('.kicker')).toContainText(entry.label);
+  await expect(preview.locator('.kicker')).toHaveCSS('color',palette.action);
+  await expect(preview.locator('body')).toHaveCSS('background-color',palette.soft);
+  await expect(preview.locator('h1')).toHaveCSS('color',palette.ink);
+ }
+ await page.getByRole('button',{name:'Phone',exact:true}).click();
+ await page.mouse.move(0,0);
+ await expect(page.locator('.framework-button[aria-pressed=true]')).toHaveCSS('background-color',palette.action);
+});
+
 test('all three real native runtimes execute their distinct original controls under actual hash CSP',async({page,request},info)=>{
  test.setTimeout(120000);const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message));await page.goto('/components/frameworks');await expect(page.getByRole('heading',{name:'Three frameworks. Real native components.',exact:true})).toBeVisible();
  for(const entry of index.items){await page.locator('.framework-card').filter({hasText:entry.label}).click();const iframe=page.locator('.framework-stage iframe'),frame=page.frameLocator('.framework-stage iframe');await expect(iframe).toHaveAttribute('sandbox','allow-scripts');await expect(frame.locator('main h1')).toBeVisible();const response=await request.get(entry.previewUrl),policy=response.headers()['content-security-policy'];expect(response.status()).toBe(200);expect(policy).toContain('sandbox allow-scripts');expect(policy).toContain("connect-src 'none'");expect(policy).not.toContain('unsafe-inline');expect(policy).not.toContain('unsafe-eval');expect(policy).not.toContain('allow-same-origin');expect(createHash('sha256').update(await response.body()).digest('hex')).toBe(entry.previewSha256);
