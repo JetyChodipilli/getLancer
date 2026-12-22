@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useId, useState } from 'react';
+import { tabMediaUrl } from '@/lib/private-media';
 
 export default function CoverImageField({ imageUrl, videoUrl, disabled }: { imageUrl?: string; videoUrl?: string; disabled?: boolean }) {
   const id = useId();
@@ -12,7 +13,7 @@ export default function CoverImageField({ imageUrl, videoUrl, disabled }: { imag
     return () => URL.revokeObjectURL(selection.url);
   }, [selection]);
 
-  const media = selection?.url || videoUrl || imageUrl;
+  const media = selection?.url || tabMediaUrl(videoUrl || imageUrl);
   const video = selection?.video ?? !!videoUrl;
   return (
     <section className="cover-image-field">

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHmac} from 'node:crypto';
-import {test,expect,type Page} from './test';
+import {call,test,expect,type Page} from './test';
 import {readEnvironment} from '../../scripts/local-config.mjs';
 import {hostingFixture} from '../../scripts/ci-hosting-fixture.mjs';
 
@@ -11,7 +11,6 @@ const env=readEnvironment(new URL('../../.env',import.meta.url)) as Record<strin
 assert.equal(env.ADMIN_EMAIL,'ci-admin@example.test');
 function totp(){const bits=[...env.ADMIN_TOTP_SECRET].map(c=>'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5,'0')).join(''),secret=Buffer.from(bits.match(/.{8}/g)!.map(b=>parseInt(b,2))),counter=Buffer.alloc(8);counter.writeBigUInt64BE(BigInt(Math.floor(Date.now()/30000)));const h=createHmac('sha1',secret).update(counter).digest(),offset=h[h.length-1]&15;return String((h.readUInt32BE(offset)&0x7fffffff)%1000000).padStart(6,'0');}
 async function login(page:Page,admin=false){const account=admin?{email:env.ADMIN_EMAIL,password:env.ADMIN_BOOTSTRAP_PASSWORD}:fixture.accounts['ci-builder@example.test'];await page.goto('/login');await page.getByLabel('Email address',{exact:true}).fill(account.email);await page.getByLabel('Password',{exact:true}).fill(account.password);await page.getByRole('button',{name:'Log in',exact:true}).click();if(admin){await page.getByLabel('Authenticator code',{exact:true}).fill(totp());await page.getByRole('button',{name:'Verify and log in',exact:true}).click();}await expect(page).toHaveURL(/\/workspace$/);}
-const call=(page:Page,path:string,body?:unknown)=>page.request.fetch('/api/v1'+path,{method:body?'POST':'GET',data:body,headers:{Origin:'http://localhost:3000','X-Requested-With':'getlancer'}});
 async function reflow(page:Page){expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width+1);}
 
 test('real built frontend ZIP, MFA review, isolated JavaScript and withdrawal work together',async({page,browser},info)=>{

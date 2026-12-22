@@ -145,7 +145,7 @@ export function AuthForm({
     useState<boolean | null>(null);
 
   const [serviceState, setServiceState] = useState<
-    'checking' | 'ready' | 'preview' | 'unavailable'
+    'checking' | 'ready' | 'preview' | 'storage' | 'unavailable'
   >('checking');
 
   const [checkAttempt, setCheckAttempt] = useState(0);
@@ -180,12 +180,9 @@ export function AuthForm({
         setGoogleReady(false);
         setGithubReady(false);
 
-        setServiceState(
-          e instanceof ApiError &&
-          e.code === 'BACKEND_NOT_CONFIGURED'
-            ? 'preview'
-            : 'unavailable'
-        );
+        const code = e instanceof ApiError ? e.code : '';
+        setServiceState(code === 'BACKEND_NOT_CONFIGURED' ? 'preview'
+          : code === 'TAB_STORAGE_UNAVAILABLE' ? 'storage' : 'unavailable');
       });
 
     return () => controller.abort();
@@ -659,7 +656,9 @@ export function AuthForm({
                     ? 'Checking account services…'
                     : serviceState === 'preview'
                       ? 'Sign-in is unavailable in this preview.'
-                      : 'Account services are temporarily unavailable. Check your connection and try again.'}
+                      : serviceState === 'storage'
+                        ? 'Allow site storage to sign in separately in each tab, then retry.'
+                        : 'Account services are temporarily unavailable. Check your connection and try again.'}
                 </p>
 
                 {(
@@ -677,7 +676,7 @@ export function AuthForm({
                   </Link>
                 )}
 
-                {serviceState === 'unavailable' && (
+                {(serviceState === 'unavailable' || serviceState === 'storage') && (
                   <button
                     type="button"
                     onClick={() => {

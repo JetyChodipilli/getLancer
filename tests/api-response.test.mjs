@@ -6,6 +6,32 @@ import test from 'node:test';
 const source=stripTypeScriptTypes(readFileSync(new URL('../lib/api.ts',import.meta.url),'utf8'),{mode:'transform'});
 const {api,ApiError}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
 
+test('concurrent requests use one tab key and blocked storage never falls back to shared login',async t=>{
+ const originalWindow=globalThis.window,originalFetch=globalThis.fetch;
+ t.after(()=>{if(originalWindow===undefined)delete globalThis.window;else globalThis.window=originalWindow;globalThis.fetch=originalFetch;});
+ const tab=new EventTarget(),requests=[],stored=new Map();
+ globalThis.window=tab;
+ tab.navigator={};
+ tab.sessionStorage={getItem(){throw new Error('storage blocked');}};
+ globalThis.fetch=async(_url,init)=>{requests.push(init.headers.get('X-GetLancer-Tab'));return Response.json({ok:true});};
+ await assert.rejects(api('/me'),error=>error.code==='TAB_STORAGE_UNAVAILABLE');
+ assert.equal(requests.length,0);
+ tab.sessionStorage={getItem:key=>stored.get(key),setItem:(key,value)=>stored.set(key,value)};
+ await Promise.all([api('/me'),api('/me/saved-products',{headers:{'X-GetLancer-Tab':'forged'}})]);
+ const key=stored.get('getlancer.tab');
+ assert.match(key,/^[a-f0-9]{32}$/);
+ assert.deepEqual(requests,[key,key]);
+ tab.dispatchEvent(new Event('pagehide'));
+ await api('/me');
+ assert.equal(requests.at(-1),key);
+ tab.dispatchEvent(new Event('pagehide'));
+ tab.opener={sessionStorage:{getItem:()=>key}};
+ await api('/me');
+ assert.notEqual(requests.at(-1),key);
+ assert.equal(stored.size,1);
+ tab.dispatchEvent(new Event('pagehide'));
+});
+
 test('API responses preserve request identity, authority errors and confirmed outcomes',async t=>{
  const original=globalThis.fetch;
  t.after(()=>{globalThis.fetch=original;});

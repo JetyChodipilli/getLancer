@@ -1,6 +1,7 @@
 'use client';
 import {useEffect, useId, useRef, useState, type FormEvent} from 'react';
 import {accountApi, api, ApiError} from '@/lib/api';
+import {tabMediaUrl} from '@/lib/private-media';
 import {PROFILE_AVATAR_CHANGED, profileAvatarUrl} from '@/lib/profile-avatar';
 import FormErrors from './form-errors';
 import ProfileAvatar from './profile-avatar';
@@ -137,7 +138,7 @@ function ProfilePictureEditor({name,avatar,disabled,error,clearError,onChange}:{
   return <form className="profile-picture-editor" onSubmit={save} aria-labelledby={id+'-heading'}>
     <h3 id={id+'-heading'}>Profile picture</h3>
     <div className="profile-picture-field">
-      <ProfileAvatar className="profile-avatar-large" name={name} src={selection?.url??avatar}/>
+      <ProfileAvatar className="profile-avatar-large" name={name} src={selection?.url??tabMediaUrl(avatar)}/>
       <div className="profile-picture-input">
         <label htmlFor={id}>{avatar?'Choose a replacement picture':'Choose a profile picture'}</label>
         <input ref={input} id={id} type="file" accept="image/png,image/jpeg,.png,.jpg,.jpeg" disabled={disabled}

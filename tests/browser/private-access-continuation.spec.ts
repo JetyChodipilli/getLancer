@@ -1,5 +1,6 @@
 import {test,expect,type Page} from '@playwright/test';
 import {buildSync} from 'esbuild';
+import {mountAccountFixture} from './account-fixture';
 
 type Grant={client_email:string;expires_at:string};
 type Pending={path:string;method:string;body:unknown;resolve(body:unknown,status?:number):void};
@@ -15,7 +16,7 @@ function fixture(){return buildSync({stdin:{contents:`
  function Harness(){const [id,setId]=useState('first');return <><button onClick={()=>setId('second')}>Change private project</button><PrivateAccess product={{id}}/></>;}
  createRoot(document.getElementById('root')).render(<Harness/>);
  `,loader:'tsx',resolveDir:process.cwd()},bundle:true,write:false,platform:'browser',format:'iife',jsx:'automatic',define:{'process.env.NODE_ENV':'"test"'}}).outputFiles[0].text;}
-async function mount(page:Page){await page.setContent('<div id="root"></div>');await page.addScriptTag({content:fixture()});await expect.poll(()=>page.evaluate(()=>(window as unknown as HarnessWindow).pending.length)).toBe(1)}
+async function mount(page:Page){await mountAccountFixture(page,fixture());await expect.poll(()=>page.evaluate(()=>(window as unknown as HarnessWindow).pending.length)).toBe(1)}
 async function respond(page:Page,path:string,body:unknown,status=200,method='GET'){
  await expect.poll(()=>page.evaluate(({path,method})=>(window as unknown as HarnessWindow).pending.some(item=>item.path===path&&item.method===method),{path,method})).toBe(true);
  await page.evaluate(({path,body,status,method})=>{const pending=(window as unknown as HarnessWindow).pending;pending.splice(pending.findIndex(item=>item.path===path&&item.method===method),1)[0].resolve(body,status)},{path,body,status,method});

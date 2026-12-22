@@ -165,7 +165,11 @@ test('E2E-01 developer signs up, verifies delivered email, submits a profile and
   await expect(page.getByRole('status').filter({hasText:'Profile saved.'})).toBeVisible();
   const avatarUrl=await uploadProfilePicture(page);
   await expect(page.getByLabel('Choose a replacement picture',{exact:true})).toBeVisible();
-  await expect(page.getByRole('button',{name:/^Account menu for /}).locator('img')).toHaveAttribute('src',avatarUrl);
+  const tabKey=await page.evaluate(()=>sessionStorage.getItem('getlancer.tab'));
+  expect(tabKey).toMatch(/^[0-9a-f]{32}$/);
+  const ownAvatar=page.getByRole('button',{name:/^Account menu for /}).locator('img');
+  await expect(ownAvatar).toHaveAttribute('src',avatarUrl+'?gl_tab='+tabKey);
+  await expect.poll(()=>ownAvatar.evaluate((image:HTMLImageElement)=>image.naturalWidth)).toBeGreaterThan(0);
   await mutation(page,'/developer/profile/submit',()=>page.getByRole('button',{name:'Submit profile for approval',exact:true}).click());
   await expect(page.getByRole('button',{name:'Submit profile for approval',exact:true})).toHaveCount(0);
   await expect(page.getByText(/Your builder profile is in review\./)).toBeVisible();

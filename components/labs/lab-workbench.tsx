@@ -5,7 +5,7 @@ import Link from 'next/link';
 import {ArrowUpRight,BookOpen,Clock3,FlaskConical,RefreshCw,ShieldCheck,Square} from 'lucide-react';
 import {Card,CardContent,CardHeader} from '@/components/ui/card';
 import {Badge} from '@/components/ui/badge';
-import {api,accountApi,ApiError} from '@/lib/api';
+import {api,accountApi,ApiError,tabHeaders} from '@/lib/api';
 import {observeArtifact} from '@/lib/analytics';
 import {labApplyEvents,labMergeObservations,labObservation,labAttempt,labCanRequest,labCanStop,labEventsPath,labExpired,labExpiryText,labFieldErrors,labSourceUrl,labRunResponse,labStatusLabel,labTerminal,parseLabEvents,type LabObservation,type LabAttempt,type LabCatalogue,type LabEvent,type LabInput,type LabQuota,type LabRun,type LabRunBody} from '@/lib/labs';
 import LiveRunEvidence from './live-run-evidence';
@@ -64,7 +64,8 @@ export default function LabWorkbench(){
   eventAbort.current?.abort();const controller=new AbortController();eventAbort.current=controller;
   const timeout=window.setTimeout(()=>controller.abort(),15000);
   try{
-   const reply=await fetch(labEventsPath(current.id),{credentials:'same-origin',headers:{Accept:'text/event-stream','X-Requested-With':'getlancer','X-GetLancer-Account':actor,'Last-Event-ID':String(eventCursor.current)},signal:controller.signal});
+   const headers=await tabHeaders({Accept:'text/event-stream','X-Requested-With':'getlancer','X-GetLancer-Account':actor,'Last-Event-ID':String(eventCursor.current)});
+   const reply=await fetch(labEventsPath(current.id),{credentials:'same-origin',headers,signal:controller.signal});
    if(!reply.ok){const body=await reply.json().catch(()=>({}));throw new ApiError(body.error?.message||'Activity is unavailable.',body.error?.code||'REQUEST_FAILED',reply.status,body.error?.requestId);}
    if(!reply.headers.get('Content-Type')?.toLowerCase().includes('text/event-stream'))throw Error('Activity returned an unsupported response.');
    const reader=reply.body?.getReader();if(!reader)throw Error('Activity could not be read.');const decoder=new TextDecoder();let text='',bytes=0;

@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {test,expect,type Page} from './test';
+import {call,test,expect,type Page} from './test';
 const fixture=JSON.parse(readFileSync('.ci-connected.json','utf8'));assert.equal(process.env.CI,'true');assert.equal(fixture.project,process.env.COMPOSE_PROJECT_NAME);assert.match(fixture.project,/^getlancer-ci-[0-9]+$/);
 async function login(page:Page,actor:'builder'|'client'){const account=fixture.accounts['ci-'+actor+'@example.test'];await page.goto('/login');await page.getByLabel('Email address',{exact:true}).fill(account.email);await page.getByLabel('Password',{exact:true}).fill(account.password);await page.getByRole('button',{name:'Log in',exact:true}).click();await expect(page).toHaveURL(/\/workspace$/);}
-const call=(page:Page,path:string,body?:unknown)=>page.request.fetch('/api/v1'+path,{method:body?'POST':'GET',data:body,headers:{Origin:'http://localhost:3000','X-Requested-With':'getlancer'}});
 async function reflow(page:Page){expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width+1);}
 test('connected care has real current-party consent, disabled merchant billing and no sample/provider fallback',async({page,browser},info)=>{
  const engagement=fixture.maintenance[info.project.name];const buyerContext=await browser.newContext({viewport:info.project.use.viewport,isMobile:info.project.use.isMobile,hasTouch:info.project.use.hasTouch,baseURL:'http://localhost:3000'}),buyer=await buyerContext.newPage(),network:string[]=[],errors:string[]=[];
