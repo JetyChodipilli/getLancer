@@ -1503,7 +1503,7 @@
     },
     {
       "path": "backend/pom.xml",
-      "sha256": "d1cef6de50471bbcbd172a6ba7475474361e30baa2b16406b13687fa5651d4e6"
+      "sha256": "e1d4fb1f618b3585a0239484c79d6cc3db51f6e738d54f30acc8455f2a96babf"
     },
     {
       "path": "scripts/check-sast-results.mjs",
