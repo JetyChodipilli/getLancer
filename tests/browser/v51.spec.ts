@@ -6,7 +6,19 @@ import {execFileSync} from 'node:child_process';
 const axe=readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'),'utf8');
 const index=JSON.parse(readFileSync('app/components/frameworks/index.json','utf8'));
 async function reflow(page:Page){expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);}
-async function scan(surface:Page|Frame){await surface.evaluate(axe);const findings=await surface.evaluate(async()=> (window as any).axe.run(document.querySelector('main'),{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa','wcag22aa']}}));expect(findings.violations.filter((finding:any)=>['serious','critical'].includes(finding.impact)).map((finding:any)=>({id:finding.id,targets:finding.nodes.map((node:any)=>node.target)}))).toEqual([]);}
+async function scan(surface:Page|Frame){
+ await surface.evaluate(axe);
+ const findings=await surface.evaluate(()=>{
+  const main=document.querySelector('main');
+  if(!main)throw new Error('Missing main content for accessibility scan');
+  const engine=(window as Window & {axe?:typeof import('axe-core')}).axe;
+  if(!engine)throw new Error('Accessibility engine did not load');
+  return engine.run(main,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa','wcag22aa']}});
+ });
+ expect(findings.violations
+  .filter(finding=>finding.impact==='serious'||finding.impact==='critical')
+  .map(finding=>({id:finding.id,targets:finding.nodes.map(node=>node.target)}))).toEqual([]);
+}
 async function screenshot(page:Page,info:TestInfo,name:string){await info.attach(name+'-'+info.project.name,{body:await page.screenshot({fullPage:true,animations:'disabled'}),contentType:'image/png'});}
 async function iot(page:Page){await page.goto('/labs/iot');await expect(page.getByTestId('iot-run-id')).toHaveText(/^[a-f0-9]{8}-/);}
 async function readings(page:Page,temperature:string,humidity='45',threshold='30'){await page.getByRole('spinbutton',{name:'Temperature',exact:true}).fill(temperature);await page.getByRole('spinbutton',{name:'Humidity',exact:true}).fill(humidity);await page.getByRole('spinbutton',{name:'Alarm threshold',exact:true}).fill(threshold);await page.getByRole('button',{name:'Publish readings',exact:true}).click();}
@@ -89,7 +101,7 @@ test('native preview sandbox rejects account, network, navigation and unreviewed
   try{probe.parent=Boolean(parent.document.body);}catch{}
   try{await fetch('/api/v1/security-probe');probe.network=true;}catch{}
   try{probe.popup=Boolean(window.open('/','_blank'));}catch{}
-  const script=document.createElement('script');script.textContent='window.unreviewedPreviewExecuted=true';document.body.append(script);await new Promise(resolve=>setTimeout(resolve,100));probe.script=Boolean((window as any).unreviewedPreviewExecuted);return probe;
+  const script=document.createElement('script');script.textContent='window.unreviewedPreviewExecuted=true';document.body.append(script);await new Promise(resolve=>setTimeout(resolve,100));probe.script=Boolean((window as Window & {unreviewedPreviewExecuted?:boolean}).unreviewedPreviewExecuted);return probe;
  });
  expect({...results,violations:undefined}).toEqual({cookies:false,storage:false,parent:false,network:false,popup:false,script:false,violations:undefined});expect(results.violations).toContain('connect-src');expect(results.violations).toContain('script-src-elem');await reflow(page);
 });
