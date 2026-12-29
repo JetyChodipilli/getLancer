@@ -302,3 +302,11 @@ POST ADMIN_MFA /api/v1/admin/education-releases/{id}/package
 POST ADMIN_MFA /api/v1/admin/education-releases/{id}/review
 
 GET SESSION /api/v1/teams/{id}/leads/{leadId}/notes
+GET SESSION /api/v1/chat/rooms
+GET SESSION /api/v1/chat/rooms/{room}
+POST SESSION /api/v1/chat/rooms/{room}/messages
+POST SESSION /api/v1/chat/rooms/{room}/seen
+POST SESSION /api/v1/chat/rooms/{room}/typing
+POST SESSION /api/v1/chat/rooms/{room}/files
+GET SESSION /api/v1/chat/rooms/{room}/files
+GET SESSION /api/v1/chat/rooms/{room}/files/{seq}

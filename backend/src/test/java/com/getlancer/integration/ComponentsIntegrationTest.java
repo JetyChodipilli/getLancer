@@ -13,12 +13,12 @@ import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder;
 @org.springframework.test.context.ContextConfiguration(initializers=TestDatabaseGuard.class)
 @SpringBootTest(properties={
   "app.environment=local","app.jobs-enabled=false","app.admin-email=admin@example.test","app.admin-password=","app.admin-totp=","spring.config.import=",  "spring.datasource.url=${TEST_DB_URL:jdbc:postgresql://localhost:5432/getlancer_test}","spring.datasource.username=${TEST_DB_USERNAME:postgres}","spring.datasource.password=${TEST_DB_PASSWORD:}",  "spring.datasource.hikari.schema=getlancer_test","spring.flyway.default-schema=getlancer_test","spring.flyway.schemas=getlancer_test","app.origin=http://localhost:3000","app.secure-cookie=false","app.storage.access-key=","app.storage.secret-key="
@@ -37,7 +37,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
   @Autowired org.springframework.transaction.PlatformTransactionManager transactionManager;
   @Autowired com.getlancer.publishing.PublishingCapacity capacity;
   @Autowired org.springframework.context.ApplicationContext applicationContext;
-  @MockBean RazorpayClient provider;
+  @MockitoBean RazorpayClient provider;
   UUID builder,other,admin,product;
   JsonNode order;
   AtomicInteger creates=new AtomicInteger();
@@ -105,7 +105,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
     db.update("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,now()+interval '1 hour')",Support.hash(name),id);
     return id;
   }
-  MockHttpServletRequestBuilder as(MockHttpServletRequestBuilder r,String actor){
+  AbstractMockHttpServletRequestBuilder<?> as(AbstractMockHttpServletRequestBuilder<?> r,String actor){
     return r.cookie(new Cookie("gl_session",actor));
   }
   Object withAssessments(Object body) {
@@ -114,16 +114,16 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
     for(String criterion:List.of("originality","quality","license","execution"))value.putIfAbsent(criterion,Map.of("result","PASS","note","Independent exact-source fixture assessment evidence."));
     return value;
   }
-  MockHttpServletRequestBuilder body(MockHttpServletRequestBuilder r,String actor,Object b)throws Exception{
+  AbstractMockHttpServletRequestBuilder<?> body(AbstractMockHttpServletRequestBuilder<?> r,String actor,Object b)throws Exception{
     return as(r,actor).header("Origin","http://localhost:3000").header("X-Requested-With","getlancer").contentType("application/json").content(json.writeValueAsString(withAssessments(b)));
   }
-  JsonNode response(MockHttpServletRequestBuilder r)throws Exception{
+  JsonNode response(AbstractMockHttpServletRequestBuilder<?> r)throws Exception{
     return json.readTree(mvc.perform(r).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
   }
   void price(long amount)throws Exception{
     response(body(put("/api/v1/admin/component-slot-pricing"),"admin",Map.of("amountMinor",amount,"enabled",true)));
   }
-  MockHttpServletRequestBuilder buy(String actor,String key,long amount)throws Exception{
+  AbstractMockHttpServletRequestBuilder<?> buy(String actor,String key,long amount)throws Exception{
     return body(post("/api/v1/me/component-slot-purchases"),actor,Map.of("amountMinor",amount,"purchaseConsent",true)).header("Idempotency-Key",key);
   }
   UUID draft()throws Exception{
@@ -158,7 +158,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
   void submit(UUID id)throws Exception{
     response(body(post("/api/v1/me/components/"+id+"/submit"),"builder",Map.of()));
   }
-  MockHttpServletRequestBuilder approve(UUID id)throws Exception{
+  AbstractMockHttpServletRequestBuilder<?> approve(UUID id)throws Exception{
     return body(post("/api/v1/admin/components/"+id+"/review"),"admin",Map.of("revision",db.queryForObject("SELECT revision FROM component_entries WHERE id=?",Long.class,id),"sourceHash",response(as(get("/api/v1/admin/components/"+id),"admin")).path("sourceHash").asText(),"decision","APPROVE","reason","Reviewed original curated recipe and explicit attribution."));
   }
   @AfterEach void cleanup(){db.execute("TRUNCATE users CASCADE");}
@@ -200,7 +200,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
     mvc.perform(get("/api/v1/components?kind=BACKEND")).andExpect(jsonPath("$.items").isEmpty()).andExpect(jsonPath("$.executionMode").value("Source only"));
     mvc.perform(get("/api/v1/components?page=-1")).andExpect(status().isBadRequest());
   }
-  MockHttpServletRequestBuilder combinedComponents(){
+  AbstractMockHttpServletRequestBuilder<?> combinedComponents(){
     return get("/api/v1/components").param("language","JavaScript").param("framework","VANILLA").param("license","MIT").param("mode","Browser local");
   }
   @Test void combinedComponentFiltersMatchLegacyMetadataBeforeStablePagination()throws Exception{
@@ -421,7 +421,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
     }
   }
   String slotRefund(String id){return "{\"event\":\"refund.created\",\"payload\":{\"refund\":{\"entity\":{\"id\":\""+id+"\",\"payment_id\":\"pay_component123\"}}}}";}
-  MockHttpServletRequestBuilder slotHook(String event,String payload){return post("/api/v1/components/razorpay/webhook").contentType("application/json").content(payload).header("x-razorpay-event-id",event).header("X-Razorpay-Signature","a".repeat(64));}
+  AbstractMockHttpServletRequestBuilder<?> slotHook(String event,String payload){return post("/api/v1/components/razorpay/webhook").contentType("application/json").content(payload).header("x-razorpay-event-id",event).header("X-Razorpay-Signature","a".repeat(64));}
   JsonNode slotRefundFact(String id,String state){return json.valueToTree(Map.of("entity","refund","id",id,"payment_id","pay_component123","amount",2500,"currency","INR","status",state));}
   @Test void adverseInboxFencesEveryPaidPoolBeforeFirstProviderLookupAndSurvivesRetry()throws Exception{
     for(String pool:List.of("PROJECT","TEMPLATE","COMPONENT")){
@@ -759,7 +759,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
   void slotPrice(String pool,long amount)throws Exception{
     response(body(put("/api/v1/admin/publishing-slots/"+pool+"/pricing"),"admin",Map.of("amountMinor",amount,"enabled",true)));
   }
-  MockHttpServletRequestBuilder poolBuy(String pool,String key,long amount)throws Exception{
+  AbstractMockHttpServletRequestBuilder<?> poolBuy(String pool,String key,long amount)throws Exception{
     return body(post("/api/v1/me/publishing-slot-purchases"),"builder",Map.of("pool",pool,"amountMinor",amount,"purchaseConsent",true)).header("Idempotency-Key",key);
   }
   JsonNode publishing()throws Exception{return response(as(get("/api/v1/me/publishing-slots"),"builder")).path("capacities");}
@@ -769,7 +769,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
     if(college)db.update("INSERT INTO college_project_metadata(product_id,category,language,problem,outcome,prerequisites,contribution) VALUES(?,'FULL_STACK','Java','A specific educational problem','A reproducible educational result','Local prerequisites','Implemented the documented system')",id);
     return id;
   }
-  MockHttpServletRequestBuilder activateProject(UUID id)throws Exception{return body(post("/api/v1/developer/products/"+id+"/activate"),"builder",Map.of());}
+  AbstractMockHttpServletRequestBuilder<?> activateProject(UUID id)throws Exception{return body(post("/api/v1/developer/products/"+id+"/activate"),"builder",Map.of());}
   void fillProjects(){for(int i=0;i<2;i++)project(false,"ACTIVE");for(int i=0;i<3;i++)project(true,"ACTIVE");}
   UUID sourceTemplate(String state){
     UUID id=UUID.randomUUID(),version=UUID.randomUUID();
@@ -779,7 +779,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
     db.update("INSERT INTO source_versions(id,template_id,version,release_notes,storage_key,sha256,size_bytes,entry_count,license_terms,manifest_files,rights_consented_at,status) VALUES(?,?,'1.0','Reviewed release',? ,?,100,3,'One commercial end product','README.md\nLICENSE\npackage.json',now(),?)",version,id,"commerce/"+id+"/"+version+".zip","a".repeat(64),state.equals("ACTIVE")?"APPROVED":"PENDING");
     return id;
   }
-  MockHttpServletRequestBuilder approveTemplate(UUID id)throws Exception{
+  AbstractMockHttpServletRequestBuilder<?> approveTemplate(UUID id)throws Exception{
     UUID version=db.queryForObject("SELECT id FROM source_versions WHERE template_id=?",UUID.class,id);
     return body(post("/api/v1/admin/templates/"+id+"/versions/"+version+"/review"),"admin",Map.of("action","APPROVE","reason","Inspected source, license and documentation.","rightsReviewed",true,"packageReviewed",true));
   }
@@ -1034,8 +1034,8 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
       for(String name:List.of("index.html","README.md","LICENSE")){zip.putNextEntry(new java.util.zip.ZipEntry(name));String content=seed.path(name).asText();if(name.equals("index.html"))content=content.replace("</body>","<p>"+marker+"</p></body>");zip.write(content.getBytes(java.nio.charset.StandardCharsets.UTF_8));zip.closeEntry();}
     }return output.toByteArray();
   }
-  MockHttpServletRequestBuilder sourceUpload(UUID id,String version,byte[] bytes,String actor){return sourceUpload(id,version,bytes,actor,"Try this original synthetic interaction.",true);}
-  MockHttpServletRequestBuilder sourceUpload(UUID id,String version,byte[] bytes,String actor,String scenario,boolean consent){return as(multipart("/api/v1/me/components/"+id+"/source").file(new org.springframework.mock.web.MockMultipartFile("file","component.zip","application/zip",bytes)).param("version",version).param("scenario",scenario).param("rightsConsent",Boolean.toString(consent)),actor).header("Origin","http://localhost:3000").header("X-Requested-With","getlancer");}
+  AbstractMockHttpServletRequestBuilder<?> sourceUpload(UUID id,String version,byte[] bytes,String actor){return sourceUpload(id,version,bytes,actor,"Try this original synthetic interaction.",true);}
+  AbstractMockHttpServletRequestBuilder<?> sourceUpload(UUID id,String version,byte[] bytes,String actor,String scenario,boolean consent){return as(multipart("/api/v1/me/components/"+id+"/source").file(new org.springframework.mock.web.MockMultipartFile("file","component.zip","application/zip",bytes)).param("version",version).param("scenario",scenario).param("rightsConsent",Boolean.toString(consent)),actor).header("Origin","http://localhost:3000").header("X-Requested-With","getlancer");}
   @Test void sourceUploadValidationTargetsTheRelevantFieldAndPreservesTheSavedSource()throws Exception{
     UUID id=draft();byte[] valid=contributionZip("Original source retained after invalid upload");response(sourceUpload(id,"1.0.0",valid,"builder"));
     String original=db.queryForObject("SELECT draft_source::text FROM component_entries WHERE id=?",String.class,id);

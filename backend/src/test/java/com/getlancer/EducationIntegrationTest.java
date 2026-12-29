@@ -46,13 +46,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -66,8 +66,8 @@ class EducationIntegrationTest {
   @Autowired MockMvc mvc;
   @Autowired ObjectMapper json;
   @Autowired PlatformTransactionManager transactions;
-  @MockBean CommerceStorage storage;
-  @MockBean RazorpayClient provider;
+  @MockitoBean CommerceStorage storage;
+  @MockitoBean RazorpayClient provider;
   UUID owner,other,admin,product;
   List<Map<String,Object>> examples;
   Map<String,byte[]> objects=new ConcurrentHashMap<>();
@@ -82,14 +82,14 @@ class EducationIntegrationTest {
     doAnswer(invocation->{objects.remove(invocation.getArgument(0));return null;}).when(storage).discardUnlinked(anyString());
   }
   @AfterEach void cleanup(){db.execute("TRUNCATE users CASCADE");}
-  MockHttpServletRequestBuilder as(MockHttpServletRequestBuilder request,String actor){return actor==null?request:request.cookie(new Cookie("gl_session",actor));}
-  MockHttpServletRequestBuilder body(MockHttpServletRequestBuilder request,String actor,Object value)throws Exception{return as(request,actor).header("Origin","http://localhost:3000").header("X-Requested-With","getlancer").contentType("application/json").content(json.writeValueAsBytes(value));}
-  JsonNode ok(MockHttpServletRequestBuilder request)throws Exception{return json.readTree(mvc.perform(request).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());}
+  AbstractMockHttpServletRequestBuilder<?> as(AbstractMockHttpServletRequestBuilder<?> request,String actor){return actor==null?request:request.cookie(new Cookie("gl_session",actor));}
+  AbstractMockHttpServletRequestBuilder<?> body(AbstractMockHttpServletRequestBuilder<?> request,String actor,Object value)throws Exception{return as(request,actor).header("Origin","http://localhost:3000").header("X-Requested-With","getlancer").contentType("application/json").content(json.writeValueAsBytes(value));}
+  JsonNode ok(AbstractMockHttpServletRequestBuilder<?> request)throws Exception{return json.readTree(mvc.perform(request).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());}
   Map<String,Object> draftBody(String mode,int index){var example=json.convertValue(examples.get(index).get("release"),new TypeReference<LinkedHashMap<String,Object>>(){});var source=json.convertValue(example.get("snapshot"),new TypeReference<LinkedHashMap<String,Object>>(){});var result=new LinkedHashMap<String,Object>();for(String key:List.of("category","difficulty","demoMode","demoUrl","package","categoryEvidence","componentLinks","dataAiEvidence"))if(source.containsKey(key))result.put(key,source.get(key));result.put("mode",mode);return result;}
   JsonNode create(String mode,int index)throws Exception{return ok(body(post("/api/v1/me/college-projects/"+product+"/releases"),"owner",draftBody(mode,index)));}
   JsonNode submit(JsonNode release)throws Exception{return ok(body(post("/api/v1/me/education-releases/"+release.path("id").asText()+"/submit"),"owner",Map.of("revision",release.path("revision").asLong(),"rightsConsent",true)));}
   byte[] archive(int index)throws Exception{return Files.readAllBytes(Path.of("..","public",examples.get(index).get("previewPackageUrl").toString().substring(1)));}
-  MockHttpServletRequestBuilder upload(JsonNode release,byte[] bytes,boolean rights){return as(multipart("/api/v1/me/education-releases/"+release.path("id").asText()+"/source").file(new MockMultipartFile("file","source.zip","application/zip",bytes)).param("revision",release.path("revision").asText()).param("rightsConsent",Boolean.toString(rights)),"owner").header("Origin","http://localhost:3000").header("X-Requested-With","getlancer");}
+  AbstractMockHttpServletRequestBuilder<?> upload(JsonNode release,byte[] bytes,boolean rights){return as(multipart("/api/v1/me/education-releases/"+release.path("id").asText()+"/source").file(new MockMultipartFile("file","source.zip","application/zip",bytes)).param("revision",release.path("revision").asText()).param("rightsConsent",Boolean.toString(rights)),"owner").header("Origin","http://localhost:3000").header("X-Requested-With","getlancer");}
   Map<String,Object> review(JsonNode release,String decision){return Map.of("revision",release.path("revision").asLong(),"sourceHash",release.path("sourceHash").asText(),"decision",decision,"reason","Reviewed category evidence, package disclosures and exact source redistribution rights.","rightsReviewed",true,"packageReviewed",true);}
   JsonNode approve(JsonNode pending)throws Exception{return ok(body(post("/api/v1/admin/education-releases/"+pending.path("id").asText()+"/review"),"admin",review(pending,"APPROVE")));}
   JsonNode freePending()throws Exception{return submit(ok(upload(create("FREE",0),archive(0),true)));}
@@ -320,7 +320,8 @@ class EducationIntegrationTest {
   @Test void exactHashInspectionRequiresUnsafeProtectedPostAndRecentMfaBeforeApproval()throws Exception{
     var pending=freePending();String id=pending.path("id").asText(),path="/api/v1/admin/education-releases/"+id+"/package";mvc.perform(get("/api/v1/education-releases/"+id+"/source")).andExpect(status().isNotFound());mvc.perform(body(post("/api/v1/admin/education-releases/"+id+"/review"),"admin",review(pending,"APPROVE"))).andExpect(status().isConflict()).andExpect(jsonPath("$.error.code").value("EDUCATION_PACKAGE_REVIEW_REQUIRED"));
     mvc.perform(as(get(path),"admin")).andExpect(status().isForbidden());mvc.perform(as(post(path),"admin")).andExpect(status().isForbidden());mvc.perform(as(post(path),"admin").header("Origin","https://attacker.example.test").header("X-Requested-With","getlancer")).andExpect(status().isForbidden());mvc.perform(body(post(path),"other",Map.of())).andExpect(status().isForbidden());db.update("UPDATE sessions SET issued_at=now()-interval '1 hour' WHERE user_id=?",admin);mvc.perform(body(post(path),"admin",Map.of())).andExpect(status().isForbidden());db.update("UPDATE sessions SET issued_at=now() WHERE user_id=?",admin);assertEquals(0,db.queryForObject("SELECT count(*) FROM education_audit WHERE release_id=? AND action='PACKAGE_REVIEW_DOWNLOAD'",Integer.class,UUID.fromString(id)));
-    byte[] inspected=mvc.perform(body(post(path),"admin",Map.of())).andExpect(status().isOk()).andExpect(header().stringValues("Cache-Control","no-store","private, no-store")).andReturn().getResponse().getContentAsByteArray();assertArrayEquals(archive(0),inspected);var wrong=new LinkedHashMap<>(review(pending,"APPROVE"));wrong.put("sourceHash","a".repeat(64));mvc.perform(body(post("/api/v1/admin/education-releases/"+id+"/review"),"admin",wrong)).andExpect(status().isConflict());approve(pending);var offer=ok(get("/api/v1/education-releases/"+id+"/source-offer"));assertTrue(offer.path("available").asBoolean());assertEquals(SourceArchive.inspect(archive(0)).sha256(),offer.path("package").path("sha256").asText());assertArrayEquals(archive(0),mvc.perform(get("/api/v1/education-releases/"+id+"/source")).andExpect(status().isOk()).andExpect(content().contentType("application/zip")).andExpect(header().string("X-Content-Type-Options","nosniff")).andReturn().getResponse().getContentAsByteArray());
+    // Spring 7 writes the complete response policy once, replacing the filter default.
+    byte[] inspected=mvc.perform(body(post(path),"admin",Map.of())).andExpect(status().isOk()).andExpect(header().stringValues("Cache-Control","private, no-store")).andReturn().getResponse().getContentAsByteArray();assertArrayEquals(archive(0),inspected);var wrong=new LinkedHashMap<>(review(pending,"APPROVE"));wrong.put("sourceHash","a".repeat(64));mvc.perform(body(post("/api/v1/admin/education-releases/"+id+"/review"),"admin",wrong)).andExpect(status().isConflict());approve(pending);var offer=ok(get("/api/v1/education-releases/"+id+"/source-offer"));assertTrue(offer.path("available").asBoolean());assertEquals(SourceArchive.inspect(archive(0)).sha256(),offer.path("package").path("sha256").asText());assertArrayEquals(archive(0),mvc.perform(get("/api/v1/education-releases/"+id+"/source")).andExpect(status().isOk()).andExpect(content().contentType("application/zip")).andExpect(header().string("X-Content-Type-Options","nosniff")).andReturn().getResponse().getContentAsByteArray());
     int auditBefore=db.queryForObject("SELECT count(*) FROM education_audit WHERE release_id=?",Integer.class,UUID.fromString(id));
     mvc.perform(get("/api/v1/education-releases/"+id+"/source")).andExpect(status().isOk());
     mvc.perform(as(get("/api/v1/education-releases/"+id+"/source"),"admin")).andExpect(status().isOk());

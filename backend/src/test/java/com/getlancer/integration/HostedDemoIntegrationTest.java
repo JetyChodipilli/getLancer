@@ -15,15 +15,15 @@ import java.util.*;
 import java.util.concurrent.*;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder;
 
 /** Real PostgreSQL transactions and real provider HTTP. Private S3 transport and startup admin bootstrap are replaced to isolate synthetic fixtures. */
 @org.springframework.test.context.ContextConfiguration(initializers=TestDatabaseGuard.class)
@@ -36,13 +36,13 @@ class HostedDemoIntegrationTest {
   @DynamicPropertySource static void properties(DynamicPropertyRegistry registry){registry.add("app.hosting.enabled",()->true);registry.add("app.hosting.publisher-url",provider::url);registry.add("app.hosting.publisher-secret",()->HostingPublisherFixture.SECRET);registry.add("app.hosting.gateway-secret",()->HostingPublisherFixture.GATEWAY);registry.add("app.hosting.public-url-template",()->HostingPublisherFixture.TEMPLATE);registry.add("app.hosting.expiry-days",()->7);registry.add("app.hosting.timeout-ms",()->2000);}
   @AfterAll static void close(){provider.close();}
   @Autowired JdbcTemplate db;@Autowired MockMvc mvc;@Autowired ObjectMapper json;@Autowired HostingRepository repo;
-  @MockBean CommerceStorage storage;
-  @MockBean com.getlancer.config.Bootstrap bootstrap;
+  @MockitoBean CommerceStorage storage;
+  @MockitoBean com.getlancer.config.Bootstrap bootstrap;
   UUID owner,outsider,admin,product,demo;byte[] zip;
   UUID user(String token,boolean approved){UUID id=UUID.randomUUID();db.update("INSERT INTO users(id,email,password_hash,email_verified_at) VALUES(?,?,'unused',now())",id,token+"@example.test");db.update("INSERT INTO user_roles(user_id,role) VALUES(?,'DEVELOPER')",id);db.update("INSERT INTO developer_profiles(user_id,slug,display_name,approval_status) VALUES(?,?,?,?)",id,token,token,approved?"APPROVED":"DRAFT");db.update("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,now()+interval '1 hour')",Support.hash(token),id);return id;}
-  MockHttpServletRequestBuilder as(MockHttpServletRequestBuilder request,String token){return request.cookie(new Cookie("gl_session",token));}
-  MockHttpServletRequestBuilder body(String path,String token,String payload){return as(post(path),token).header("Origin","http://localhost:3000").header("X-Requested-With","getlancer").contentType("application/json").content(payload);}
-  MockHttpServletRequestBuilder uploadRequest(String release,byte[] bytes,boolean consent){return multipart("/api/v1/me/hosting").file(new MockMultipartFile("file","frontend.zip","application/zip",bytes)).param("productId",product.toString()).param("title","Reviewed static demo").param("version",release).param("rightsConsent",Boolean.toString(consent)).header("Origin","http://localhost:3000").header("X-Requested-With","getlancer").cookie(new Cookie("gl_session","owner"));}
+  AbstractMockHttpServletRequestBuilder<?> as(AbstractMockHttpServletRequestBuilder<?> request,String token){return request.cookie(new Cookie("gl_session",token));}
+  AbstractMockHttpServletRequestBuilder<?> body(String path,String token,String payload){return as(post(path),token).header("Origin","http://localhost:3000").header("X-Requested-With","getlancer").contentType("application/json").content(payload);}
+  AbstractMockHttpServletRequestBuilder<?> uploadRequest(String release,byte[] bytes,boolean consent){return multipart("/api/v1/me/hosting").file(new MockMultipartFile("file","frontend.zip","application/zip",bytes)).param("productId",product.toString()).param("title","Reviewed static demo").param("version",release).param("rightsConsent",Boolean.toString(consent)).header("Origin","http://localhost:3000").header("X-Requested-With","getlancer").cookie(new Cookie("gl_session","owner"));}
   UUID upload(String release)throws Exception{return UUID.fromString(json.readTree(mvc.perform(uploadRequest(release,zip,true)).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).path("id").asText());}
   String own(String action){return "/api/v1/me/hosting/"+demo+"/"+action;}
   String review(String action){return "{\"action\":\""+action+"\",\"reason\":\"Reviewed exact built package and third-party publication rights.\",\"rightsReviewed\":true,\"packageReviewed\":true}";}

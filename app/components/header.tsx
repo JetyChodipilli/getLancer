@@ -1,4 +1,5 @@
 'use client';
+import ChatDock from './chat-dock';
 import Link from 'next/link';
 import {usePathname} from 'next/navigation';
 import {useEffect,useRef,useState} from 'react';
@@ -12,7 +13,7 @@ import Brand from './brand';
 import WorkspaceNavigation from './workspace-navigation';
 import NavIcon,{type NavIconName} from './nav-icon';
 
-type SessionUser={displayName?:string;avatarUrl?:string;email:string;roles?:string[]};
+type SessionUser={id?:string;emailVerified?:boolean;displayName?:string;avatarUrl?:string;email:string;roles?:string[]};
 export default function Header({preview=false}:{preview?:boolean}){
  const path=usePathname();
  const adminDashboard=path==='/admin'||path==='/preview/admin';
@@ -32,7 +33,7 @@ export default function Header({preview=false}:{preview?:boolean}){
       if(run!==generation)return;
       if(typeof user?.email!=='string'){setMe(null);return;}
       setMe({
-        email:user.email,displayName:typeof user.displayName==='string'?user.displayName:undefined,
+        id:user.id,emailVerified:user.emailVerified,email:user.email,displayName:typeof user.displayName==='string'?user.displayName:undefined,
         avatarUrl:profileAvatarUrl(user.avatarUrl),
         roles:Array.isArray(user.roles)?user.roles.filter((role:unknown):role is string=>typeof role==='string'):[],
       });
@@ -68,5 +69,5 @@ export default function Header({preview=false}:{preview?:boolean}){
   {workspace?<WorkspaceNavigation key={path} path={path} preview={workspacePreview} operator={currentUser?.roles?.includes('ADMIN')??false}/>:<nav className="topnav" aria-label="Main navigation">{primaryLinks.map(link=><Link prefetch={false} tabIndex={0} key={link.href} className={'paper-icon-action'+(link.active?' current':'')} aria-current={link.active?'page':undefined} href={link.href}><NavIcon name={link.icon}/><span>{link.label}</span></Link>)}</nav>}
   <div className="paper-more-nav">{!workspace&&<Link prefetch={false} href="/#paper-search" className="iconbutton paper-header-search paper-icon-action" aria-label="Search projects"><NavIcon name="search"/></Link>}<div className="nav-menu"><DropdownMenu modal={false}><DropdownMenuTrigger asChild><button className="iconbutton paper-icon-action" aria-label="Open navigation menu"><NavIcon name="menu"/></button></DropdownMenuTrigger><DropdownMenuContent align="end" className="paper-navigation-menu">{[...primaryLinks,...moreLinks,...(workspace?[{href:'/labs/iot',label:'IoT simulation',icon:'learning' as const,active:false},{href:'/components/frameworks',label:'Framework previews',icon:'components' as const,active:false}]:[])].map((link,index)=><DropdownMenuItem asChild key={link.href} className={'paper-icon-action'+(index<primaryLinks.length&&!workspace?' mobile-only-link':'')}><Link prefetch={false} href={link.href} aria-current={link.active?'page':undefined}><NavIcon name={link.icon}/><span>{link.label}</span></Link></DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu></div></div>
   <div className="account" id="account-menu-slot">{path.startsWith('/preview/')?null:currentUser?<AccountMenu name={currentUser.displayName||currentUser.email.split('@')[0]} avatarUrl={currentUser.avatarUrl} email={currentUser.email} role={currentUser.roles?.includes('ADMIN')?'Administrator':'Member'} onWorkspace={()=>window.location.href='/workspace'} onProfile={()=>window.location.href='/workspace?tab=profile'} onSettings={()=>window.location.href='/workspace?tab=account'} exitPending={exitPending} onExit={logout}/>:<><Link prefetch={false} className="link" href="/login">Sign in</Link><Link prefetch={false} className="button primary" href={publish}>Publish</Link></>}</div>
- </div>{path==='/preview/workspace'&&<div id="workspace-project-dock"/>}</header>{exitError&&<div className="paper-header-alert" role="alert"><span>{exitError}</span><button className="iconbutton" aria-label="Dismiss sign-out message" onClick={()=>setExitError('')}><X size={18} aria-hidden="true"/></button></div>}</>;
+ </div>{path==='/preview/workspace'&&<div id="workspace-project-dock"/>}</header>{currentUser?.id&&currentUser.emailVerified&&!exitPending&&<ChatDock key={currentUser.id} account={currentUser.id}/>}{exitError&&<div className="paper-header-alert" role="alert"><span>{exitError}</span><button className="iconbutton" aria-label="Dismiss sign-out message" onClick={()=>setExitError('')}><X size={18} aria-hidden="true"/></button></div>}</>;
 }

@@ -20,7 +20,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ContextConfiguration;
@@ -47,7 +47,7 @@ class PrivilegedReviewClockIntegrationTest {
   @Autowired DataSource source;
   @Autowired MockMvc mvc;
   @Autowired ObjectMapper json;
-  @org.springframework.boot.test.mock.mockito.MockBean com.getlancer.payments.RazorpayClient provider;
+  @org.springframework.test.context.bean.override.mockito.MockitoBean com.getlancer.payments.RazorpayClient provider;
   static final String TOKEN="queued-review-admin";
   UUID admin,owner,product,component,template,version,purchase;
   String cachedHash;
