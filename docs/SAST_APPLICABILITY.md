@@ -6,7 +6,9 @@ The review expires January 5, 2027 at 00:00 UTC. The [PR 101 backend run](https:
 
 The three reviewed GET handlers are unchanged. Google and GitHub consume matching, unexpired provider and browser state before exchanging the code with PKCE. The admin report read checks administrator MFA and records access metadata for inquiry evidence. The rule, affected locations and nine same-run tests remain pinned.
 
-The Spring MVC review also runs through January 5. The application still uses fixed validation messages, no XSLT rendering and only the existing finite lab event response. Chat uses JSON polling and binary downloads. The advisory revisions, dependency coordinates, forbidden feature checks and fresh runtime evidence requirements remain unchanged.
+[The subsequent dependency scan](https://github.com/JetyChodipilli/getLancer/actions/runs/52460767757/job/162288977651) blocked eight Spring package matches. The application now uses Spring Boot 4.1.4 with Framework 7.0.12 and Security 7.1.4. The updated inventory covers the dependency upgrade, relocated configuration and test annotations, and Spring 7 request builders. The application still excludes generated-user configuration and explicitly selects the Jackson 2 HTTP converter for the existing strict JSON policy. The three GET controllers and their evidence requirements are unchanged.
+
+The previous Spring MVC review applies only to the exact 6.2.19 package coordinates through January 5. No dependency disposition applies to the upgraded libraries. The application still uses fixed validation messages, no XSLT rendering and only the existing finite lab event response. Chat uses JSON polling and binary downloads. The advisory revisions, dependency coordinates, forbidden feature checks and fresh runtime evidence requirements remain unchanged.
 
 ## Earlier reviews
 

@@ -1,6 +1,6 @@
 # Backend structure
 
-The API is a Java 17 / Spring Boot modular monolith with PostgreSQL and Flyway. `com.getlancer.Application` is the only class in the root package; Spring scans the feature packages beneath it.
+The API is a Java 17 / Spring Boot 4.1.4 modular monolith with PostgreSQL and Flyway. `com.getlancer.Application` is the only class in the root package; Spring scans the feature packages beneath it.
 
 | Package | Responsibility |
 |---|---|

@@ -9,7 +9,7 @@ import com.getlancer.security.BrowserSecurityFilter;
 import com.getlancer.security.Security;
 import com.getlancer.security.SecurityAudit;
 import com.getlancer.security.SessionAuthenticationFilter;
-import org.springframework.boot.autoconfigure.jackson.Jackson2ObjectMapperBuilderCustomizer;
+import org.springframework.boot.jackson2.autoconfigure.Jackson2ObjectMapperBuilderCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authorization.AuthorizationDecision;

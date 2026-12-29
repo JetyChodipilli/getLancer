@@ -20,13 +20,13 @@ import java.util.concurrent.locks.LockSupport;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpMethod;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder;
 
 @org.springframework.test.context.ContextConfiguration(initializers = TestDatabaseGuard.class)
 @SpringBootTest(properties = {
@@ -94,7 +94,7 @@ class ProductProfileTrustAuthorityIntegrationTest {
     analyticsCount = db.queryForObject("SELECT count(*) FROM analytics_events", Integer.class);
   }
 
-  MockHttpServletRequestBuilder as(MockHttpServletRequestBuilder call, String token) {
+  AbstractMockHttpServletRequestBuilder<?> as(AbstractMockHttpServletRequestBuilder<?> call, String token) {
     return call.cookie(new Cookie("gl_session", token)).header("Origin", "http://localhost:3000")
         .header("X-Requested-With", "getlancer").contentType("application/json");
   }
@@ -161,12 +161,12 @@ class ProductProfileTrustAuthorityIntegrationTest {
     mvc.perform(get(publicProject)).andExpect(status().isOk()).andExpect(jsonPath("$.builderAvatarUrl").doesNotExist());
   }
 
-  private MockHttpServletRequestBuilder avatarRequest(String path, String actor, MockMultipartFile file) {
+  private AbstractMockHttpServletRequestBuilder<?> avatarRequest(String path, String actor, MockMultipartFile file) {
     return multipart(HttpMethod.PUT, path).file(file).cookie(new Cookie("gl_session", actor))
         .header("Origin", "http://localhost:3000").header("X-Requested-With", "getlancer");
   }
 
-  void revokeDuringObservedLockWait(String lockSql, UUID key, MockHttpServletRequestBuilder call,
+  void revokeDuringObservedLockWait(String lockSql, UUID key, AbstractMockHttpServletRequestBuilder<?> call,
       Runnable revoke, int expectedStatus) throws Exception {
     var executor = Executors.newSingleThreadExecutor();
     try (var holder = db.getDataSource().getConnection()) {

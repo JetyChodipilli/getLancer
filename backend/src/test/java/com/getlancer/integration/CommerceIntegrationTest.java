@@ -20,14 +20,14 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder;
 
 @org.springframework.test.context.ContextConfiguration(initializers=TestDatabaseGuard.class)
 @SpringBootTest(properties={"app.environment=local","app.jobs-enabled=false","app.admin-email=admin@example.test","app.admin-password=","app.admin-totp=","spring.config.import=",
@@ -39,20 +39,20 @@ class CommerceIntegrationTest {
   @Autowired JdbcTemplate db;@Autowired MockMvc mvc;@Autowired ObjectMapper json;@Autowired CommerceProviderIntegrationTest.Fixture provider;
   @Autowired CommerceRepository repo;@Autowired CommercePaymentService payments;
   @Autowired com.getlancer.security.Security security;@Autowired com.getlancer.publishing.PublishingCapacity publishing;
-  @MockBean CommerceStorage storage;
+  @MockitoBean CommerceStorage storage;
   UUID buyer,seller,outsider,admin,product,template,version;String slug,key;byte[] zip;
   UUID user(String name,boolean approved) {UUID id=UUID.randomUUID();db.update("INSERT INTO users(id,email,password_hash,email_verified_at) VALUES(?,?,'unused',now())",id,name+"@example.test");db.update("INSERT INTO user_roles(user_id,role) VALUES(?,'CLIENT'),(?,'DEVELOPER')",id,id);db.update("INSERT INTO developer_profiles(user_id,slug,display_name,approval_status) VALUES(?,?,?,?)",id,name,name,approved?"APPROVED":"DRAFT");db.update("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,now()+interval '1 hour')",Support.hash(name),id);return id;}
-  MockHttpServletRequestBuilder as(MockHttpServletRequestBuilder r,String actor) {return r.cookie(new Cookie("gl_session",actor));}
-  MockHttpServletRequestBuilder body(MockHttpServletRequestBuilder r,String actor,String body) {return as(r,actor).header("Origin","http://localhost:3000").header("X-Requested-With","getlancer").contentType("application/json").content(body);}
+  AbstractMockHttpServletRequestBuilder<?> as(AbstractMockHttpServletRequestBuilder<?> r,String actor) {return r.cookie(new Cookie("gl_session",actor));}
+  AbstractMockHttpServletRequestBuilder<?> body(AbstractMockHttpServletRequestBuilder<?> r,String actor,String body) {return as(r,actor).header("Origin","http://localhost:3000").header("X-Requested-With","getlancer").contentType("application/json").content(body);}
   byte[] zip() throws IOException {var bytes=new ByteArrayOutputStream();try(var stream=new ZipOutputStream(bytes)) {for(var entry:Map.of("README.md","Build with npm install and npm run build. Complete source and setup instructions.","LICENSE","One commercial end product; no competing redistribution. Third-party source remains MIT licensed.","package.json","{\"name\":\"complete-source\",\"scripts\":{\"build\":\"vite build\"}}","src/index.ts","export const source = 'complete source';").entrySet()) {stream.putNextEntry(new ZipEntry(entry.getKey()));stream.write(entry.getValue().getBytes(StandardCharsets.UTF_8));stream.closeEntry();}}return bytes.toByteArray();}
   UUID upload(String release) throws Exception {var request=multipart("/api/v1/me/templates/"+template+"/versions").file(new MockMultipartFile("file","source.zip","application/zip",zip)).param("version",release).param("releaseNotes","Complete source with setup and third-party notices.").param("rightsConsent","true").header("Origin","http://localhost:3000").header("X-Requested-With","getlancer").cookie(new Cookie("gl_session","seller"));String result=mvc.perform(request).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();return UUID.fromString(json.readTree(result).path("id").asText());}
   void approve(UUID release) throws Exception {mvc.perform(body(post("/api/v1/me/templates/"+template+"/versions/"+release+"/submit"),"seller","{\"rightsConsent\":true}")).andExpect(status().isOk());mvc.perform(body(post("/api/v1/admin/templates/"+template+"/versions/"+release+"/review"),"admin","{\"action\":\"APPROVE\",\"reason\":\"Reviewed package manifest README and third-party redistribution rights.\",\"rightsReviewed\":true,\"packageReviewed\":true}")).andExpect(status().isOk());}
-  MockHttpServletRequestBuilder order(String actor,String requestKey) {return body(post("/api/v1/templates/"+template+"/orders"),actor,"{\"versionId\":\""+version+"\",\"licenseConsent\":true}").header("Idempotency-Key",requestKey);}
+  AbstractMockHttpServletRequestBuilder<?> order(String actor,String requestKey) {return body(post("/api/v1/templates/"+template+"/orders"),actor,"{\"versionId\":\""+version+"\",\"licenseConsent\":true}").header("Idempotency-Key",requestKey);}
   UUID purchase() {return db.queryForObject("SELECT id FROM template_purchases ORDER BY created_at DESC LIMIT 1",UUID.class);}
   String sign(String secret,byte[] data) throws Exception {var mac=Mac.getInstance("HmacSHA256");mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8),"HmacSHA256"));return HexFormat.of().formatHex(mac.doFinal(data));}
   String callback() throws Exception {return "{\"razorpay_payment_id\":\""+provider.paymentId()+"\",\"razorpay_signature\":\""+sign(CommerceProviderIntegrationTest.SECRET,(provider.orderId()+"|"+provider.paymentId()).getBytes(StandardCharsets.UTF_8))+"\"}";}
   String event(String kind) {return "{\"event\":\""+kind+"\",\"payload\":{\"payment\":{\"entity\":{\"id\":\""+provider.paymentId()+"\",\"order_id\":\""+provider.orderId()+"\"}}}}";}
-  MockHttpServletRequestBuilder webhook(String event,String payload) throws Exception {return post("/api/v1/commerce/razorpay/webhook").contentType("application/json").content(payload).header("x-razorpay-event-id",event).header("X-Razorpay-Signature",sign(CommerceProviderIntegrationTest.WEBHOOK,payload.getBytes(StandardCharsets.UTF_8)));}
+  AbstractMockHttpServletRequestBuilder<?> webhook(String event,String payload) throws Exception {return post("/api/v1/commerce/razorpay/webhook").contentType("application/json").content(payload).header("x-razorpay-event-id",event).header("X-Razorpay-Signature",sign(CommerceProviderIntegrationTest.WEBHOOK,payload.getBytes(StandardCharsets.UTF_8)));}
   String disputeEvent() {return "{\"event\":\"payment.dispute.created\",\"payload\":{\"dispute\":{\"entity\":{\"id\":\"disp_sourcefixture123\",\"payment_id\":\""+provider.paymentId()+"\"}}}}";}
   boolean noProviderHold() {return !repo.providerHeld(purchase());}
   String refundEvent(String id) {return "{\"event\":\"refund.created\",\"payload\":{\"refund\":{\"entity\":{\"id\":\""+id+"\",\"payment_id\":\""+provider.paymentId()+"\"}}}}";}
@@ -60,7 +60,7 @@ class CommerceIntegrationTest {
     mvc.perform(order("buyer",key)).andExpect(status().isOk());provider.captured=true;
     mvc.perform(body(post("/api/v1/template-purchases/"+purchase()+"/verify"),"buyer",callback())).andExpect(status().isOk());
   }
-  void revokeAfterPurchaseLockWait(UUID id,MockHttpServletRequestBuilder call,Runnable revoke,int expectedStatus) throws Exception {
+  void revokeAfterPurchaseLockWait(UUID id,AbstractMockHttpServletRequestBuilder<?> call,Runnable revoke,int expectedStatus) throws Exception {
     var executor=Executors.newSingleThreadExecutor();
     try(var holder=db.getDataSource().getConnection()) {
       holder.setAutoCommit(false);int holderPid;
@@ -260,7 +260,7 @@ class CommerceIntegrationTest {
     }
     return listings;
   }
-  MockHttpServletRequestBuilder retainedUpload(UUID listing,String release) {
+  AbstractMockHttpServletRequestBuilder<?> retainedUpload(UUID listing,String release) {
     return multipart("/api/v1/me/templates/"+listing+"/versions")
         .file(new MockMultipartFile("file","source.zip","application/zip",zip))
         .param("version",release).param("releaseNotes","A complete immutable release with redistribution notices.").param("rightsConsent","true")
