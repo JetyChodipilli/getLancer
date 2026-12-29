@@ -1,7 +1,7 @@
 {
   "schema": 2,
-  "reviewedAt": "2026-12-22",
-  "expiresAt": "2026-12-29T00:00:00Z",
+  "reviewedAt": "2026-12-29",
+  "expiresAt": "2027-01-05T00:00:00Z",
   "findings": [
     {
       "path": "backend/src/main/java/com/getlancer/admin/AdminController.java",
@@ -206,6 +206,18 @@
       "sha256": "8047dcbbd12b29bd9401f4917c34f4f29c7f2f8954cf53b57dcfc4ca8f7374ef"
     },
     {
+      "path": "backend/src/main/java/com/getlancer/chat/ChatController.java",
+      "sha256": "6c457f889d6922f7b8c149c9b2fa31b1af416bdc2e8ada91e92ced6c9194dec1"
+    },
+    {
+      "path": "backend/src/main/java/com/getlancer/chat/ChatFile.java",
+      "sha256": "03904ad99722af740ba39cd32c8f4e18849375c58226e44219d7a0336dd1d54a"
+    },
+    {
+      "path": "backend/src/main/java/com/getlancer/chat/ChatService.java",
+      "sha256": "aa71d60a12202ab2a244923c05420e42f9dad5401183da307278d5c5661d3f07"
+    },
+    {
       "path": "backend/src/main/java/com/getlancer/commerce/CommerceController.java",
       "sha256": "95dd7470a2bb4389d6d856323586d2f3f64064329705e0f878702cf4a0a719f7"
     },
@@ -312,6 +324,10 @@
     {
       "path": "backend/src/main/java/com/getlancer/dto/BusinessRequests.java",
       "sha256": "a34f661d0fc97d71086b825ffabac8da82cf1d9620cb9db5a69cc855562ff100"
+    },
+    {
+      "path": "backend/src/main/java/com/getlancer/dto/ChatRequest.java",
+      "sha256": "c5eefc9ad1251d8ac813a5462519ed2ab6d9160152ab42279561094772646699"
     },
     {
       "path": "backend/src/main/java/com/getlancer/dto/CommerceRequests.java",
@@ -787,7 +803,7 @@
     },
     {
       "path": "backend/src/main/resources/api-authorization-policy.txt",
-      "sha256": "4ccdaab832add20bf95189ef26524dbba61fe785e0f5afcce95790558c540d89"
+      "sha256": "a38d1050e263caa60aa72831cc7a762a31686fbd2c3f1213e33308257f328f88"
     },
     {
       "path": "backend/src/main/resources/application-local.properties",
@@ -1022,6 +1038,10 @@
       "sha256": "f7c50cd8aaa417f814f487359fede42d3832b3a13b478b427b5f71c5e1d56b40"
     },
     {
+      "path": "backend/src/main/resources/db/migration/V57__project_chat.sql",
+      "sha256": "5a477dd5b271559bd4eccf3ed9cab5ea354147e296cb2eae09558ac9411f5ec4"
+    },
+    {
       "path": "backend/src/main/resources/db/migration/V5__google_and_login_challenges.sql",
       "sha256": "f392b24cba6eacdc615c2b5a6868034485e36048bac7e7c3bd21ad553b85c5a3"
     },
@@ -1114,6 +1134,10 @@
     {
       "path": "backend/src/test/java/com/getlancer/business/SavedCandidateAuditIntegrationTest.java",
       "sha256": "4545a3f0c7c6ae278295493ef9040ad2c549215b60cb8ddb02586a362955f7b6"
+    },
+    {
+      "path": "backend/src/test/java/com/getlancer/chat/ChatFileTest.java",
+      "sha256": "edda6e9bd59e310274358f59e05e57002ed31f049c8fafc02635e917a0968332"
     },
     {
       "path": "backend/src/test/java/com/getlancer/commerce/CommerceEducationEvidenceTest.java",
@@ -1253,7 +1277,7 @@
     },
     {
       "path": "backend/src/test/java/com/getlancer/integration/MarketplaceIntegrationTest.java",
-      "sha256": "498112ab17b9dbed92a00c9bc2e9e81fb6ac466367a347ba5c944e20b624792a"
+      "sha256": "1b4e6959931c8172639cbd955c4d5df354ba05ce5debb7884a943e824a905aba"
     },
     {
       "path": "backend/src/test/java/com/getlancer/integration/OperationsIntegrationTest.java",
@@ -1489,7 +1513,7 @@
     },
     {
       "path": "backend/src/test/resources/api-route-contract.txt",
-      "sha256": "2409756fb4fa318b26a4434e6d413da49ba24f60b56d8f782d6f80b4d2a7c8a4"
+      "sha256": "87e09ec597beab4492a50cf5a8b5185d1dfb0770ed7e20b1e060ce92b77299fe"
     },
     {
       "path": "backend/src/test/resources/mockito-extensions/org.mockito.plugins.MockMaker",

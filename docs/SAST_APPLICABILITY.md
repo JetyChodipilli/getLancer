@@ -1,8 +1,18 @@
 # Semantic security finding applicability
 
+## December 29 reassessment
+
+The review expires January 5, 2027 at 00:00 UTC. The [PR 101 backend run](https://github.com/JetyChodipilli/getLancer/actions/runs/52458743633/job/162282228088) passed all 1,029 tests before the evidence step rejected the expired review. The new inventory includes chat handlers, the V57 migration, the session route policies and their tests. All eight chat routes require a session. Downloads resolve current room access and return bytes, while read receipts and typing updates use POST.
+
+The three reviewed GET handlers are unchanged. Google and GitHub consume matching, unexpired provider and browser state before exchanging the code with PKCE. The admin report read checks administrator MFA and records access metadata for inquiry evidence. The rule, affected locations and nine same-run tests remain pinned.
+
+The Spring MVC review also runs through January 5. The application still uses fixed validation messages, no XSLT rendering and only the existing finite lab event response. Chat uses JSON polling and binary downloads. The advisory revisions, dependency coordinates, forbidden feature checks and fresh runtime evidence requirements remain unchanged.
+
+## Earlier reviews
+
 On December 22, the [runtime scan](https://github.com/JetyChodipilli/getLancer/actions/runs/50981860564/job/157391730311) flagged [GHSA-hjgg-fgrg-v37h](https://github.com/advisories/GHSA-hjgg-fgrg-v37h). The only change to the reviewed inputs was the embedded Tomcat version in `backend/pom.xml`, from 10.1.60 to 10.1.63. The three handlers, regression requirements and review deadline remain unchanged.
 
-The 2026-12-22 review expires on 2026-12-29 at 00:00 UTC and requires matching source hashes and fresh passing CI evidence. CI retains raw CodeQL SARIF and every original high-severity finding. Scanner suppression metadata cannot exempt a finding. The assessment covers three exact `java/csrf-unprotected-request-type` results with the reviewed rule descriptor, path, handler line and severity. Other rules, paths, locations or severities block.
+The 2026-12-22 review expired on 2026-12-29 at 00:00 UTC and requires matching source hashes and fresh passing CI evidence. CI retains raw CodeQL SARIF and every original high-severity finding. Scanner suppression metadata cannot exempt a finding. The assessment covers three exact `java/csrf-unprotected-request-type` results with the reviewed rule descriptor, path, handler line and severity. Other rules, paths, locations or severities block.
 
 On December 22, all 366 pinned files matched the committed bytes at `431a0ce455349d5b9872e1a30b2b4d6fc24cc395`. The admin read still requires current MFA and only appends audit metadata. The Google and GitHub callbacks still bind state to a browser and provider, consume it before exchange, and require PKCE. The new proxy routes each callback to the initiating tab using the provider and state. The [main backend run](https://github.com/JetyChodipilli/getLancer/actions/runs/50978645602/job/157381136804) passed all 1,026 tests without skips before the evidence check rejected the expired review. The renewed assessment still requires its own nine passing cases from the same commit, run and attempt.
 
