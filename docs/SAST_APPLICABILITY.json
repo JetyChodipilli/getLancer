@@ -1069,7 +1069,7 @@
     },
     {
       "path": "backend/src/test/java/com/getlancer/EducationIntegrationTest.java",
-      "sha256": "ed27fdad1388525fe132bcefc90269dec464cb446d069ebd5f7345b4a24996bb"
+      "sha256": "51f6ac058fd7716ad712b8bcac91e87addf080e4643ebef42f989a5a05c5639d"
     },
     {
       "path": "backend/src/test/java/com/getlancer/accounts/PrivacyIdentityIntegrationTest.java",
