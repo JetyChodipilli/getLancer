@@ -295,3 +295,11 @@ PUT /api/v1/me/avatar
 PUT /api/v1/me/college-projects/{id}
 PUT /api/v1/teams/{id}
 GET /api/v1/teams/{id}/leads/{leadId}/notes
+GET /api/v1/chat/rooms
+GET /api/v1/chat/rooms/{room}
+POST /api/v1/chat/rooms/{room}/messages
+POST /api/v1/chat/rooms/{room}/seen
+POST /api/v1/chat/rooms/{room}/typing
+POST /api/v1/chat/rooms/{room}/files
+GET /api/v1/chat/rooms/{room}/files
+GET /api/v1/chat/rooms/{room}/files/{seq}

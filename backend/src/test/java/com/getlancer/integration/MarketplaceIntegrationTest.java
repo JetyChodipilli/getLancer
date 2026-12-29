@@ -1176,4 +1176,67 @@ class MarketplaceIntegrationTest {
     assertEquals(
         1, db.queryForObject("SELECT count(*) FROM user_roles WHERE role='ADMIN'", Integer.class));
   }
+
+  @Test
+  void chatFilesStayInTheirConfirmedInquiryAndRetriesDeduplicate() throws Exception {
+    UUID id = UUID.randomUUID();
+    db.update("""
+        INSERT INTO inquiries(id,reference_product_id,developer_user_id,client_email,client_name,
+          request_type,description,budget_band,timeline_band,idempotency_key,request_hash)
+        VALUES(?,?,?,'other@example.com','Client','SIMILAR_BUILD','Inventory request',
+          'USD_3K_10K','ONE_TO_THREE_MONTHS',?,?)
+        """,id,product,owner,UUID.randomUUID(),Support.hash("chat"));
+    var cookie = new Cookie("gl_session",session);
+    String path="/api/v1/chat/rooms/project-"+id;
+    mvc.perform(get(path).cookie(cookie)).andExpect(status().isNotFound());
+    db.update("UPDATE inquiries SET email_confirmed_at=now(),moderation_status='CLEAR' WHERE id=?",id);
+    mvc.perform(get("/api/v1/chat/rooms").cookie(cookie)).andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].room").value("project-"+id));
+    var file = new org.springframework.mock.web.MockMultipartFile(
+        "file","brief.txt","text/plain","Scope".getBytes());
+    String nonce=UUID.randomUUID().toString();
+    for(String key : List.of(nonce,nonce,UUID.randomUUID().toString()))
+      mvc.perform(multipart(path+"/files").file(file).param("nonce",key)
+          .cookie(cookie).header("Origin","http://localhost:3000").header("X-Requested-With","getlancer"))
+          .andExpect(status().isNoContent());
+    assertEquals(1,db.queryForObject("SELECT count(*) FROM chat_blobs",Integer.class));
+    assertEquals(2,db.queryForObject("SELECT count(*) FROM chat_messages",Integer.class));
+    long seq=db.queryForObject("SELECT max(seq) FROM chat_messages",Long.class);
+    db.update("UPDATE sessions SET user_id=? WHERE user_id=?",other,owner);
+    String quote="{\"nonce\":\""+UUID.randomUUID()+"\",\"body\":\"Please review\",\"reference\":"+seq+"}";
+    mvc.perform(post(path+"/messages").cookie(cookie).header("Origin","http://localhost:3000")
+        .header("X-Requested-With","getlancer").contentType("application/json").content(quote))
+        .andExpect(status().isNoContent());
+    assertEquals(1,db.queryForObject("SELECT count(*) FROM chat_blobs",Integer.class));
+    assertEquals(3,db.queryForObject("SELECT count(*) FROM chat_messages",Integer.class));
+    mvc.perform(get(path+"/files?q=BRIEF").cookie(cookie)).andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].filename").value("brief.txt"));
+    mvc.perform(get(path+"/files/"+seq).cookie(cookie)).andExpect(status().isOk())
+        .andExpect(content().bytes(file.getBytes()));
+    db.update("UPDATE sessions SET user_id=? WHERE user_id=?",user("stranger@example.com"),other);
+    mvc.perform(get(path+"/files/"+seq).cookie(cookie)).andExpect(status().isNotFound());
+  }
+
+  @Test
+  void chatTeamRoomExcludesCustomerAndRevokesFormerAssignee() throws Exception {
+    UUID team=UUID.randomUUID(), lead=UUID.randomUUID(), customer=user("client@example.com");
+    db.update("INSERT INTO teams(id,slug,name,summary,availability,project_range,owner_id) VALUES(?,'studio','Studio','Work','OPEN','Any',?)",team,owner);
+    db.update("INSERT INTO team_members(team_id,user_id,role,membership_type) VALUES(?,?,'OWNER','PERMANENT'),(?,?,'MEMBER','PERMANENT')",team,owner,team,other);
+    db.update("INSERT INTO team_leads(id,team_id,client_id,title,description,budget,timeline,assignee_id) VALUES(?,?,?,'Project','Brief','Flexible','Soon',?)",lead,team,customer,other);
+    var cookie=new Cookie("gl_session",session);
+    String path="/api/v1/chat/rooms/internal-"+lead;
+    String body="{\"nonce\":\""+UUID.randomUUID()+"\",\"body\":\"For the team\"}";
+    mvc.perform(post(path+"/messages").cookie(cookie).header("Origin","http://localhost:3000")
+        .header("X-Requested-With","getlancer").contentType("application/json").content(body))
+        .andExpect(status().isNoContent());
+    db.update("UPDATE sessions SET user_id=? WHERE user_id=?",customer,owner);
+    mvc.perform(get(path).cookie(cookie)).andExpect(status().isNotFound());
+    mvc.perform(get("/api/v1/chat/rooms/lead-"+lead).cookie(cookie)).andExpect(status().isOk())
+        .andExpect(jsonPath("$.messages").isEmpty());
+    db.update("UPDATE sessions SET user_id=? WHERE user_id=?",other,customer);
+    mvc.perform(get(path).cookie(cookie)).andExpect(status().isOk())
+        .andExpect(jsonPath("$.messages[0].body").value("For the team"));
+    db.update("UPDATE team_leads SET assignee_id=NULL WHERE id=?",lead);
+    mvc.perform(get(path).cookie(cookie)).andExpect(status().isNotFound());
+  }
 }

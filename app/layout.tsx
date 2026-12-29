@@ -1,3 +1,4 @@
+import './components/chat-dock.css';
 import AnalyticsPreference from './components/analytics-preference';
 import BackToTop from './components/back-to-top';
 import type {Metadata} from 'next';import {seoSettings} from '@/lib/seo';import {backendOrigin} from '@/lib/server';import './globals.css';import './delivery.css';import './components/showcase.css';import './spectral.css';import './spectral-hero.css';import './spectral-brand-auth.css';import './liquid.css';import './components/workspace.css';import './form-controls.css';import './motion.css';import './components.css';import './paper.css';import './paper-home.css';import './paper-auth.css';import './paper-workspace.css';import './paper-feedback.css';import './paper-nav-icons.css';import Header from './components/header';import Footer from './components/footer';
