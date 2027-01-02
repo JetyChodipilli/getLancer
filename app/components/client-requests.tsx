@@ -10,6 +10,7 @@ import {
 } from 'react';
 
 import Link from 'next/link';
+import {OpenChat} from './project-messaging';
 import ReviewFields from './review-fields';
 import MoreRecords, { type PageInfo } from './more-records';
 import { api, ApiError } from '@/lib/api';
@@ -24,6 +25,7 @@ import {
 } from '@/components/ui/dialog';
 
 type RequestItem = {
+  chatAvailable?: boolean;
   id: string;
   projectTitle: string;
   builder: string;
@@ -475,6 +477,7 @@ function RequestsForIdentity({
               )}
             </div>
 
+            {item.chatAvailable && <OpenChat room={'project-' + item.id} label="Message builder"/>}
             {item.moderationStatus === 'CLEAR' &&
               ![
                 'CREATED_UNVERIFIED',

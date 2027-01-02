@@ -17,9 +17,9 @@ test('sample project actions open the right form and complete a sample inquiry',
   await inquiry.click();
 
   const dialog = page.getByRole('dialog');
-  await expect(dialog.getByRole('heading', {name:'Tell the builder what you need'})).toBeVisible();
+  await expect(dialog.getByRole('heading', {name:'Connect with Leah Morgan'})).toBeVisible();
   await expect(dialog.getByText(/Inspired by Stockroom/)).toBeVisible();
-  await dialog.getByLabel('Describe your project').fill('Create a sample stock workflow with searchable inventory and purchase approvals.');
+  await dialog.getByLabel('Your message').fill('Create a sample stock workflow with searchable inventory and purchase approvals.');
   await dialog.getByLabel('Budget', {exact:true}).selectOption('NEED_ESTIMATE');
   await dialog.getByLabel('Timeline', {exact:true}).selectOption('FLEXIBLE');
   await dialog.getByRole('button', {name:'Send inquiry'}).click();
@@ -28,6 +28,19 @@ test('sample project actions open the right form and complete a sample inquiry',
   await expect(requests).toHaveAttribute('aria-selected', 'true');
   await expect(requests).toBeFocused();
   await expect(page.getByText(/Inquiry saved. Open the demo inbox/)).toBeVisible();
+
+  await page.getByRole('button', {name:'Open demo inbox'}).click();
+  await expect(dialog.getByRole('textbox', {name:'Message'})).toHaveCount(0);
+  await dialog.getByRole('button', {name:'Confirm inquiry email'}).click();
+  await dialog.getByRole('textbox', {name:'Message'}).fill('Can we review a prototype first?');
+  await dialog.getByRole('button', {name:'Send message'}).click();
+  await dialog.getByRole('button', {name:/Continue as Leah Morgan/}).click();
+  await page.getByRole('button', {name:'Open chat & request'}).click();
+  await expect(dialog.getByRole('log')).toContainText('Can we review a prototype first?');
+  await dialog.getByRole('textbox', {name:'Message'}).fill('Yes, I can share a first draft on Friday.');
+  await dialog.getByRole('textbox', {name:'Message'}).press('Enter');
+  await expect(dialog.getByRole('log')).toContainText('Yes, I can share a first draft on Friday.');
+  await fits(page);
 
   await page.goto('/products/stockroom');
   await page.getByRole('link', {name:'Try a sample report'}).click();

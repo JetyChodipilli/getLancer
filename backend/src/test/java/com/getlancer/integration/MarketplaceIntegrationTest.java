@@ -1192,6 +1192,12 @@ class MarketplaceIntegrationTest {
     db.update("UPDATE inquiries SET email_confirmed_at=now(),moderation_status='CLEAR' WHERE id=?",id);
     mvc.perform(get("/api/v1/chat/rooms").cookie(cookie)).andExpect(status().isOk())
         .andExpect(jsonPath("$[0].room").value("project-"+id));
+    mvc.perform(get("/api/v1/developer/inquiries").cookie(cookie)).andExpect(status().isOk())
+        .andExpect(jsonPath("$.items[0].chatAvailable").value(true));
+    mvc.perform(get(path).cookie(cookie)).andExpect(status().isOk())
+        .andExpect(jsonPath("$.brief.description").value("Inventory request"))
+        .andExpect(jsonPath("$.brief.mine").value(false))
+        .andExpect(jsonPath("$.messages").isEmpty());
     var file = new org.springframework.mock.web.MockMultipartFile(
         "file","brief.txt","text/plain","Scope".getBytes());
     String nonce=UUID.randomUUID().toString();
@@ -1203,6 +1209,11 @@ class MarketplaceIntegrationTest {
     assertEquals(2,db.queryForObject("SELECT count(*) FROM chat_messages",Integer.class));
     long seq=db.queryForObject("SELECT max(seq) FROM chat_messages",Long.class);
     db.update("UPDATE sessions SET user_id=? WHERE user_id=?",other,owner);
+    mvc.perform(get("/api/v1/chat/rooms").param("inquiryId", id.toString()).cookie(cookie))
+        .andExpect(status().isOk()).andExpect(jsonPath("$[0].productId").value(product.toString()));
+    mvc.perform(get("/api/v1/me/inquiries").cookie(cookie)).andExpect(status().isOk())
+        .andExpect(jsonPath("$.items[0].chatAvailable").value(true));
+    mvc.perform(get(path).cookie(cookie)).andExpect(jsonPath("$.brief.mine").value(true));
     String quote="{\"nonce\":\""+UUID.randomUUID()+"\",\"body\":\"Please review\",\"reference\":"+seq+"}";
     mvc.perform(post(path+"/messages").cookie(cookie).header("Origin","http://localhost:3000")
         .header("X-Requested-With","getlancer").contentType("application/json").content(quote))
@@ -1215,6 +1226,9 @@ class MarketplaceIntegrationTest {
         .andExpect(content().bytes(file.getBytes()));
     db.update("UPDATE sessions SET user_id=? WHERE user_id=?",user("stranger@example.com"),other);
     mvc.perform(get(path+"/files/"+seq).cookie(cookie)).andExpect(status().isNotFound());
+    mvc.perform(get(path).cookie(cookie)).andExpect(status().isNotFound());
+    mvc.perform(get("/api/v1/chat/rooms").param("inquiryId", id.toString()).cookie(cookie))
+        .andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
   }
 
   @Test

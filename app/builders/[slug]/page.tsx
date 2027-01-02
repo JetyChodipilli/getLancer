@@ -6,6 +6,7 @@ import {BuilderCollegeProjects,BuilderComponents} from '@/app/components/builder
 import BuilderEvent from '@/app/components/builder-event';
 import ExternalLink from '@/app/components/external-link';
 import Preview from '@/app/components/preview';
+import PublisherContact from '@/app/components/publisher-contact';
 import ProfileAvatar from '@/app/components/profile-avatar';
 import PublicReviews,{type PublicReview} from '@/app/components/public-reviews';
 import StructuredData from '@/app/components/structured-data';
@@ -87,9 +88,6 @@ export default async function Builder({params,searchParams}:Props) {
   const portfolioPath = (target:number) => builderPath+(target ? '?page='+target : '')+'#selected-work';
   const contactProject = profile.availabilityStatus === 'NOT_ACCEPTING' ? undefined
     : catalog?.items.find(project=>project.availableForSimilarWork&&project.availability!=='NOT_ACCEPTING');
-  const inquiryPath = contactProject && (origin
-    ? '/inquiry?' + new URLSearchParams({product:contactProject.slug,requestType:'NEW_BUILD'})
-    : demoProjectPath('inquiry',contactProject.slug));
   const profileDetails = [profile.country,profile.timeZone,profile.languages].filter(Boolean).join(' · ');
 
   return <main className="wrap builder-public" id="main">
@@ -104,7 +102,9 @@ export default async function Builder({params,searchParams}:Props) {
       <p className="public-builder-availability"><CalendarDays size={16} aria-hidden="true"/>{availabilityLabel(profile.availabilityStatus,profile.bookedUntil)}</p>
       <div className="builder-profile-actions">
         <Link className="button" href="#selected-work">View selected work</Link>
-        {inquiryPath&&<Link className="button primary" href={inquiryPath}>{origin?'Discuss a project':'Try a sample inquiry'} <ArrowUpRight size={16} aria-hidden="true"/></Link>}
+        {contactProject && (origin
+          ? <PublisherContact profile product={{...contactProject, builderAvatarUrl: profile.avatarUrl}}/>
+          : <Link className="button primary" href={demoProjectPath('inquiry',contactProject.slug)}>Try a sample inquiry <ArrowUpRight size={16} aria-hidden="true"/></Link>)}
       </div>
       {contactProject&&<p className="builder-profile-contact-context">Your inquiry will reference {contactProject.title}.</p>}
     </header>

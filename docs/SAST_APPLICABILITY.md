@@ -1,5 +1,11 @@
 # Semantic security finding applicability
 
+## January 2, 2027 reassessment
+
+[PR 103 validation](https://github.com/JetyChodipilli/getLancer/actions/runs/53244746740/job/164888007177) detected changes to four chat and inquiry source files and the marketplace integration test. The inquiry ID only affects the order of rooms already available to the signed-in user. Both the brief and the chat availability checks require current room membership. The test covers the publisher and client views and verifies that an unrelated user cannot retrieve the brief or list the room.
+
+The admin report read and both OAuth callbacks are unchanged. All nine required security regressions passed again. The three findings, evidence requirements and January 5 expiry remain unchanged.
+
 ## December 29 reassessment
 
 The review expires January 5, 2027 at 00:00 UTC. The [PR 101 backend run](https://github.com/JetyChodipilli/getLancer/actions/runs/52458743633/job/162282228088) passed all 1,029 tests before the evidence step rejected the expired review. The new inventory includes chat handlers, the V57 migration, the session route policies and their tests. All eight chat routes require a session. Downloads resolve current room access and return bytes, while read receipts and typing updates use POST.

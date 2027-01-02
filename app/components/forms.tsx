@@ -2,7 +2,7 @@
 
 import {useEffect, useRef, useState, useSyncExternalStore, type FormEvent} from 'react';
 import Link from 'next/link';
-import {ArrowLeft, ArrowRight, CheckCircle2, Copy} from 'lucide-react';
+import {ArrowLeft, ArrowRight, CheckCircle2, Copy, LockKeyhole, SendHorizontal} from 'lucide-react';
 import FormErrors from './form-errors';
 import {Picker} from './ui';
 import {api, ApiError} from '@/lib/api';
@@ -12,28 +12,8 @@ import {demoProjectPath} from '@/lib/demo-links';
 import {takeInquiryDraft} from '@/lib/inquiry-draft';
 import './customer-forms.css';
 
-const requestTypes = {
-  SIMILAR_BUILD: 'Build something similar',
-  CUSTOMIZE: 'Customize this project',
-  NEW_BUILD: 'Build something new',
-  CONSULTATION: 'Talk through an idea',
-};
-
-const budgetBands = {
-  UNDER_1K: 'Under $1,000 USD',
-  USD_1K_3K: '$1,000–$3,000 USD',
-  USD_3K_10K: '$3,000–$10,000 USD',
-  USD_10K_25K: '$10,000–$25,000 USD',
-  USD_25K_PLUS: '$25,000 or more USD',
-  NEED_ESTIMATE: 'I need an estimate',
-};
-
-const timelineBands = {
-  WITHIN_MONTH: 'Within a month',
-  ONE_TO_THREE_MONTHS: '1–3 months',
-  THREE_TO_SIX_MONTHS: '3–6 months',
-  FLEXIBLE: 'Flexible',
-};
+import {requestTypes, budgetBands, timelineBands} from '@/lib/project-brief';
+import {useMessaging} from './project-messaging';
 
 const reportTypes = {PRODUCT: 'Project', USER: 'Account', REVIEW: 'Review', INQUIRY: 'Inquiry'};
 const reportReasons = {
@@ -71,17 +51,36 @@ function ProjectContext({project, label}: {project: FormProject; label: string})
   </section>;
 }
 
+function BriefChoice({id, label, compact, value, onChange, labels, error}: {
+  id: string; label: string; compact: boolean; value: string; onChange: (value: string) => void;
+  labels: Record<string, string>; error?: string;
+}) {
+  const describedBy = error ? id + '-error' : undefined;
+  if (!compact) return <Picker id={id} invalid={!!error} describedBy={describedBy} label={label}
+    value={value} onChange={onChange} options={Object.keys(labels)} optionLabels={labels}/>;
+  return <select id={id} value={value} onChange={e => onChange(e.target.value)}
+    aria-invalid={!!error} aria-describedby={describedBy}>
+    <option value="" disabled>{label}</option>
+    {Object.entries(labels).map(([key, text]) => <option key={key} value={key}>{text}</option>)}
+  </select>;
+}
+
 export function InquiryForm({
-  initialProduct: product, initialRequestType = 'SIMILAR_BUILD', preview = false,
+  initialProduct: product, initialRequestType = 'SIMILAR_BUILD', preview = false, compact = false, onSample, onBusy,
 }: {
   initialProduct: Product;
+  compact?: boolean;
+  onBusy?: (pending: boolean) => void;
+  onSample?: (data: {description: string; budgetBand: string; timelineBand: string; requestType: string}) => void;
   initialRequestType?: 'NEW_BUILD' | 'SIMILAR_BUILD';
   preview?: boolean;
 }) {
   const ready = useFormReady();
+  const dock = useMessaging();
   const [formError, setFormError] = useState<ApiError | null>(null);
   const [description, setDescription] = useState('');
-  const [clientEmail, setClientEmail] = useState('');
+  const [clientEmail, setClientEmail] = useState(compact && !preview ? dock?.email ?? '' : '');
+  const [editing, setEditing] = useState(false);
   const [requestType, setRequest] = useState<string>(initialRequestType);
   const [budget, setBudget] = useState('');
   const [timeline, setTimeline] = useState('');
@@ -114,13 +113,22 @@ export function InquiryForm({
 
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (inFlight.current || preview) return;
+    if (inFlight.current || (preview && !onSample)) return;
     setFormError(null);
     if (!budget || !timeline) {
       setFormError(new ApiError('Choose a budget and timeline to continue.', 'VALIDATION_ERROR', 400, undefined, {
         ...(!budget ? {budgetBand: 'Choose the budget range that fits your project.'} : {}),
         ...(!timeline ? {timelineBand: 'Choose when you would like to begin.'} : {}),
       }));
+      return;
+    }
+    if (description.trim().length < 20) {
+      setFormError(new ApiError('Add more detail to your message.', 'VALIDATION_ERROR', 400, undefined,
+        {description: 'Use at least 20 characters, excluding surrounding spaces.'}));
+      return;
+    }
+    if (onSample) {
+      onSample({description, budgetBand: budget, timelineBand: timeline, requestType});
       return;
     }
     if (!intentKey.current) {
@@ -140,6 +148,7 @@ export function InquiryForm({
     };
     inFlight.current = true;
     setBusy(true);
+    onBusy?.(true);
     try {
       await api('/inquiries', {method: 'POST', headers: {'Idempotency-Key': intentKey.current}, body: JSON.stringify(body)});
       setOk(true);
@@ -148,64 +157,66 @@ export function InquiryForm({
     } finally {
       inFlight.current = false;
       setBusy(false);
+      onBusy?.(false);
     }
   }
 
-  return <main className="wrap structured-form-page customer-form-page" id="main">
-    <Link prefetch={false} href={projectPath} className="customer-form-back"><ArrowLeft size={16} aria-hidden="true"/> Back to {product.title}</Link>
-    <header className="structured-form-header customer-form-intro">
-      <h1>Tell {product.builder} about your project</h1>
-      <p>Share what you want to build. You’ll verify your email before the builder receives your inquiry.</p>
-    </header>
-    <div className="customer-form-grid">
-      <div className="customer-form-content">
-        <ProjectContext project={product} label="Project reference"/>
-        {ok ? <div ref={success} tabIndex={-1} className="success feedback-result" role="status">
+  const useAccount = compact && !editing && dock?.email && clientEmail === dock.email &&
+    dock.displayName && dock.displayName.trim().length >= 2 && dock.displayName.length <= 100 &&
+    !fieldError('clientName') && !fieldError('clientEmail') && !fieldError('companyName');
+  const content = ok ? <div ref={success} tabIndex={-1} className="success feedback-result" role="status">
           <CheckCircle2 size={28} aria-hidden="true"/>
           <h2>Inquiry saved. Check your inbox.</h2>
           <p>Confirm your email to send this inquiry to the builder.</p>
           <p>This inquiry is for <strong>{product.title}</strong> by {product.builder}.</p>
           <p>After confirming, open <Link prefetch={false} className="link" href="/workspace?tab=requests">My requests</Link> with the same email to track the inquiry.</p>
-          <Link prefetch={false} className="button" href={projectPath}>Back to the project <ArrowRight size={16} aria-hidden="true"/></Link>
-        </div> : <form method="post" onSubmit={send} className="form panel customer-form" aria-busy={busy}>
-          {preview && <div className="samplebar inquiry-demo-start">
+          <p>Chat opens after review when you sign in with that verified email.</p>
+          {!compact && <Link prefetch={false} className="button" href={projectPath}>Back to the project <ArrowRight size={16} aria-hidden="true"/></Link>}
+        </div> : <form method="post" onSubmit={send} className={compact ? 'contact-compose' : 'form panel customer-form'} aria-busy={busy}>
+          {preview && !onSample && <div className="samplebar inquiry-demo-start">
             <p>Preview the form below or try a simulated inquiry using a sample account.</p>
             <Link className="button primary" href={demoProjectPath('inquiry', product.slug)}>Try a sample inquiry <ArrowRight size={16} aria-hidden="true"/></Link>
           </div>}
           <FormErrors error={formError}/>
           {formError?.code === 'PRODUCT_NOT_AVAILABLE' && <Link href={'/?' + new URLSearchParams({category: product.category, availability: 'AVAILABLE_NOW'}) + '#project-collection'} className="customer-report-alternative">Find available builders <ArrowRight size={16} aria-hidden="true"/></Link>}
-          <fieldset disabled={!ready || busy || preview} className="paper-form-fields customer-form-section">
-            <legend>Project details</legend>
+          <fieldset disabled={!ready || busy || (preview && !onSample)} className="paper-form-fields customer-form-section">
+            <legend className={compact ? "sr-only" : undefined}>Project details</legend>
             <div className="form-field" data-field="requestType">
               <label htmlFor="requestType">What do you need?</label>
-              <Picker id="requestType" invalid={!!fieldError('requestType')} describedBy={fieldError('requestType') ? 'requestType-error' : undefined} label="What do you need?" value={requestType} onChange={setRequest} options={Object.keys(requestTypes)} optionLabels={requestTypes}/>
+              <BriefChoice id="requestType" label="What do you need?" compact={compact} value={requestType} onChange={setRequest} labels={requestTypes} error={fieldError('requestType')}/>
               {inlineError('requestType')}
             </div>
-            <div className="form-field">
-              <label htmlFor="description">Describe your project</label>
-              <span id="description-hint" className="field-hint">Include the problem, who will use it, and what they need to do. Use at least 20 characters.</span>
-              <textarea id="description" aria-invalid={!!fieldError('description')} aria-describedby={'description-hint' + (fieldError('description') ? ' description-error' : '')} name="description" value={description} onChange={event => setDescription(event.target.value)} required minLength={20} maxLength={5000}/>
+            <div className="form-field contact-description">
+              <label htmlFor="description">{compact ? 'Your message' : 'Describe your project'}</label>
+              <span id="description-hint" className="field-hint">{compact ? (description.trim().length < 20 ? 'At least 20 characters' : description.length + ' / 5,000') : 'Include the problem, who will use it, and what they need to do. Use at least 20 characters.'}</span>
+              <textarea placeholder={compact ? 'What would you like to build? Share the features and goals you have in mind.' : undefined} id="description" aria-invalid={!!fieldError('description')} aria-describedby={'description-hint' + (fieldError('description') ? ' description-error' : '')} name="description" value={description} onChange={event => setDescription(event.target.value)} required minLength={20} maxLength={5000}/>
               {inlineError('description')}
             </div>
             <div className="split">
               <div className="form-field" data-field="budgetBand">
                 <label htmlFor="budgetBand">Budget</label>
-                <Picker id="budgetBand" invalid={!!fieldError('budgetBand')} describedBy={fieldError('budgetBand') ? 'budgetBand-error' : undefined} label="Choose budget" value={budget} onChange={setBudget} options={Object.keys(budgetBands)} optionLabels={budgetBands}/>
+                <BriefChoice id="budgetBand" label="Choose budget" compact={compact} value={budget} onChange={setBudget} labels={budgetBands} error={fieldError('budgetBand')}/>
                 {inlineError('budgetBand')}
               </div>
               <div className="form-field" data-field="timelineBand">
                 <label htmlFor="timelineBand">Timeline</label>
-                <Picker id="timelineBand" invalid={!!fieldError('timelineBand')} describedBy={fieldError('timelineBand') ? 'timelineBand-error' : undefined} label="Choose timeline" value={timeline} onChange={setTimeline} options={Object.keys(timelineBands)} optionLabels={timelineBands}/>
+                <BriefChoice id="timelineBand" label="Choose timeline" compact={compact} value={timeline} onChange={setTimeline} labels={timelineBands} error={fieldError('timelineBand')}/>
                 {inlineError('timelineBand')}
               </div>
             </div>
           </fieldset>
-          <fieldset disabled={!ready || busy || preview} className="paper-form-fields customer-form-section">
-            <legend>Contact details</legend>
+          {!onSample && <fieldset disabled={!ready || busy || (preview && !onSample)} className="paper-form-fields customer-form-section">
+            <legend className={compact ? "sr-only" : undefined}>Contact details</legend>
+            {useAccount ? <div className="contact-account">
+              <input type="hidden" name="clientName" value={dock.displayName}/>
+              <input type="hidden" name="clientEmail" value={clientEmail}/>
+              <span>From <strong>{dock.displayName}</strong><br/>{clientEmail}</span>
+              <button className="link" type="button" onClick={() => setEditing(true)}>Edit details</button>
+            </div> : <>
             <div className="split">
               <div className="form-field">
                 <label htmlFor="clientName">Your name</label>
-                <input id="clientName" aria-invalid={!!fieldError('clientName')} aria-describedby={fieldError('clientName') ? 'clientName-error' : undefined} name="clientName" autoComplete="name" required minLength={2} maxLength={100}/>
+                <input id="clientName" defaultValue={compact ? dock?.displayName : undefined} aria-invalid={!!fieldError('clientName')} aria-describedby={fieldError('clientName') ? 'clientName-error' : undefined} name="clientName" autoComplete="name" required minLength={2} maxLength={100}/>
                 {inlineError('clientName')}
               </div>
               <div className="form-field">
@@ -219,13 +230,31 @@ export function InquiryForm({
               <input id="companyName" name="companyName" autoComplete="organization" maxLength={150} aria-invalid={!!fieldError('companyName')} aria-describedby={fieldError('companyName') ? 'companyName-error' : undefined}/>
               {inlineError('companyName')}
             </div>
+            </>}
             <input name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" style={{display: 'none'}}/>
-          </fieldset>
-          {!preview && <div className="customer-form-actions">
+          </fieldset>}
+          {compact ? <div className="contact-submit">
+            <p><LockKeyhole size={15} aria-hidden="true"/>{onSample ? 'Demo only. Use a fictional message.' : 'Confirm by email to deliver your message.'}</p>
+            <button className="button primary" disabled={!ready || busy || (preview && !onSample)}>
+              {busy ? 'Saving…' : onSample ? 'Send inquiry' : 'Send message'} <SendHorizontal size={17} aria-hidden="true"/>
+            </button>
+          </div> : !preview && <div className="customer-form-actions">
             <button className="button primary" disabled={!ready || busy}>{busy ? 'Saving inquiry…' : <>Save and verify email <ArrowRight size={16} aria-hidden="true"/></>}</button>
             <p>No account required. Your inquiry is private.</p>
           </div>}
-        </form>}
+        </form>;
+  if (compact) return content;
+
+  return <main className="wrap structured-form-page customer-form-page" id="main">
+    <Link prefetch={false} href={projectPath} className="customer-form-back"><ArrowLeft size={16} aria-hidden="true"/> Back to {product.title}</Link>
+    <header className="structured-form-header customer-form-intro">
+      <h1>Tell {product.builder} about your project</h1>
+      <p>Share what you want to build. You’ll verify your email before the builder receives your inquiry.</p>
+    </header>
+    <div className="customer-form-grid">
+      <div className="customer-form-content">
+        <ProjectContext project={product} label="Project reference"/>
+        {content}
       </div>
       <aside className="customer-form-guide" aria-labelledby="inquiry-next-heading">
         <h2 id="inquiry-next-heading">What happens next</h2>

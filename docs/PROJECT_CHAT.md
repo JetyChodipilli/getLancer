@@ -2,6 +2,14 @@
 
 Sign in with a verified account and open Messages. Choose a project by customer, project title or the request code. The short code is for display. All operations use the complete server-issued room key. The dock remembers three recent conversations and keeps drafts in the mounted browser session. Closing the page discards drafts. Public demos and anonymous sessions do not access chat.
 
+## Contacting a publisher
+
+Choose **Get in touch** on an available project or builder profile. The dialog keeps the project and recipient visible, accepts the brief, budget and timeline, and lets signed-in clients edit prefilled contact details. The standalone inquiry route still accepts guest submissions. Check the confirmation email before expecting a reply.
+
+After confirmation and moderation clearance, open **My requests → Message builder** or **Qualified inquiries → Reply in chat**. The dock uses the full inquiry ID, including for conversations outside its first page. The optional inquiry ID prioritizes a room within the caller’s authorized list. The project page offers **Continue chat** for a matching client conversation in the loaded list. The original brief is available above the chat and stays separate from the message history and file archive.
+
+In the workspace demo, use **Try a sample inquiry**, confirm the simulated email, and switch between the client and builder to try both sides of the conversation. Sample replies stay in the current tab.
+
 ## Audience
 
 * An email-confirmed, moderation-cleared project inquiry connects its developer with the active verified account matching the customer email, following the existing inquiry ownership check. Guests need that account before chat becomes available.

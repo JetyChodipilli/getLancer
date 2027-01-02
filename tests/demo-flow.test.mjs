@@ -59,3 +59,18 @@ test('demo saves are per account, JSON persistence retains state, and reset star
  s=JSON.parse(JSON.stringify(s));assert.equal(s.version,1);assert.deepEqual(s.saved.alex,['stockroom']);
  s=act(s,'alex',{type:'save',id:'stockroom'});assert.deepEqual(s.saved.alex,[]);assert.deepEqual(createDemoState().saved,{});
 });
+
+test('sample chat requires confirmation and keeps replies in their own request', () => {
+  let state = act(createDemoState(), 'alex', brief);
+  const id = state.requests[0].id;
+  const reply = {type:'message', id, body:'Can we start on Monday?'};
+  assert.throws(() => act(state, 'alex', reply), /unavailable/);
+  state = act(state, 'alex', {type:'request',id,step:'confirm-email'});
+  assert.throws(() => act(state, 'daniel', reply), /unavailable/);
+  assert.throws(() => act(state, 'leah', {...reply, body:'  '}), /Message/);
+  state = act(state, 'alex', {...brief, productId:'booklane'});
+  state = act(state, 'alex', reply);
+  state = act(state, 'leah', {...reply, body:'Yes, Monday works.'});
+  assert.equal(state.requests[0].messages, undefined);
+  assert.deepEqual(state.requests[1].messages.map(m => m.sender), ['alex', 'leah']);
+});

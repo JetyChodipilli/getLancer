@@ -5,7 +5,7 @@ import {examples, type Product} from './catalog';
 export type DemoPerson = {id:string;name:string;admin:boolean;profile:string;bio:string;availability:string;reason?:string};
 export type DemoProject = Product & {ownerId:string;proof:boolean;rightsConfirmed:boolean;moderationReason?:string};
 export type DemoReview = {rating:number;reviewText:string;visibility:'ANONYMOUS'|'NAMED';status:'PENDING'|'PUBLISHED'|'HIDDEN'};
-export type DemoRequest = {id:string;productId:string;clientId:string;builderId:string;projectTitle:string;description:string;budgetBand:string;timelineBand:string;status:string;events:{label:string;actor:string;at:string}[];review?:DemoReview;reportedValue?:number;currency?:string};
+export type DemoRequest = {messages?:{sender:string;body:string;at:string}[];requestType?:string;id:string;productId:string;clientId:string;builderId:string;projectTitle:string;description:string;budgetBand:string;timelineBand:string;status:string;events:{label:string;actor:string;at:string}[];review?:DemoReview;reportedValue?:number;currency?:string};
 export type DemoState = {version:1;people:DemoPerson[];projects:DemoProject[];requests:DemoRequest[];saved:Record<string,string[]>;reports:{id:string;productId:string;reason:string;detail:string;status:string}[];audit:{id:string;actor:string;message:string;at:string}[]};
 export type DemoAction =
  | {type:'save';id:string}
@@ -14,7 +14,8 @@ export type DemoAction =
  | {type:'profile';bio:string;availability:string}
  | {type:'submit-profile'}
  | {type:'moderate-profile';id:string;approve:boolean;reason:string}
- | {type:'inquire';productId:string;description:string;budgetBand:string;timelineBand:string}
+ | {type:'message';id:string;body:string}
+ | {type:'inquire';requestType?:string;productId:string;description:string;budgetBand:string;timelineBand:string}
  | {type:'request';id:string;step:string;reportedValue?:number;currency?:string}
  | {type:'review';id:string;rating:number;reviewText:string;visibility:'ANONYMOUS'|'NAMED'}
  | {type:'moderate-review';id:string;publish:boolean;reason:string}
@@ -88,7 +89,13 @@ export function applyDemoAction(current:DemoState,actorId:string,action:DemoActi
    ensure(publicDemoProjects(state).some(x=>x.id===p.id),'This project is not available for public inquiries.');ensure(p.ownerId!==person.id,'You cannot send an inquiry to yourself. Choose another builder.');
    ensure(p.availableForSimilarWork,'This builder is not accepting similar-build inquiries for this project.');
    ensure(action.budgetBand&&action.timelineBand,'Choose a budget and timeline.');
-   state.requests.unshift({id:id(),productId:p.id,clientId:person.id,builderId:p.ownerId,projectTitle:p.title,description:text(action.description,20,5000,'Project brief'),budgetBand:action.budgetBand,timelineBand:action.timelineBand,status:'CREATED_UNVERIFIED',events:[{label:'Inquiry saved — email confirmation pending',actor:person.name,at:now}]});break;
+   state.requests.unshift({id:id(),requestType:action.requestType,productId:p.id,clientId:person.id,builderId:p.ownerId,projectTitle:p.title,description:text(action.description,20,5000,'Project brief'),budgetBand:action.budgetBand,timelineBand:action.timelineBand,status:'CREATED_UNVERIFIED',events:[{label:'Inquiry saved — email confirmation pending',actor:person.name,at:now}]});break;
+  }
+  case 'message': {
+   const r=request(action.id);
+   ensure(r.status!=='CREATED_UNVERIFIED' && (person.id===r.clientId || person.id===r.builderId),'This conversation is unavailable.');
+   (r.messages??=[]).push({sender:person.id,body:text(action.body,1,2000,'Message'),at:now});
+   break;
   }
   case 'request': {
    const r=request(action.id),builder=person.id===r.builderId,client=person.id===r.clientId;

@@ -6,6 +6,7 @@ import DemoVideo from '@/app/components/demo-video';
 import ExternalLink from '@/app/components/external-link';
 import HostedDemos from '@/app/components/hosted-demos';
 import Preview from '@/app/components/preview';
+import PublisherContact from '@/app/components/publisher-contact';
 import ProfileAvatar from '@/app/components/profile-avatar';
 import ProofEvents from '@/app/components/proof-events';
 import SimilarBuilders from '@/app/components/similar-builders';
@@ -75,8 +76,10 @@ export default async function Detail({params,searchParams}:Props) {
     <Link href={back ?? '/'} className="project-detail-back"><ArrowLeft size={16} aria-hidden="true"/> {back ? 'Back to results' : 'Explore projects'}</Link>
     <header className="intro project-detail-intro">
       <div><p className="eyebrow">{category} / {projectType}</p><h1>{title}</h1><p>{summary}</p></div>
-      {illustrative && canInquire && <div className="project-detail-actions">
+      {canInquire && <div className="project-detail-actions">
+        {illustrative ?
         <Link className="button primary" href={demoProjectPath('inquiry',product.slug)}>Try a sample inquiry <ArrowUpRight size={16} aria-hidden="true"/></Link>
+          : <PublisherContact product={product}/>}
       </div>}
     </header>
     {illustrative && <p className="samplebar project-detail-sample">Illustrative project · Inquiries and reports use sample data.</p>}
@@ -115,8 +118,7 @@ export default async function Detail({params,searchParams}:Props) {
           <Link className="link" href={builderPath+'#selected-work'}>See selected work <ArrowUpRight size={16} aria-hidden="true"/></Link>
         </div>
         {canInquire && !illustrative && <div className="project-detail-actions project-builder-contact">
-            <Link data-proof-event="build_similar_click" className="button primary" href={inquiryPath}>Build something similar</Link>
-            <Link className="link" href={inquiryPath + '&requestType=NEW_BUILD'}>Hire this builder</Link>
+            <Link data-proof-event="build_similar_click" className="link" href={inquiryPath}>Build something similar</Link>
         </div>}
         {!canInquire && <p className="muted project-builder-contact-note">This project is currently unavailable for inquiries.</p>}
         {!illustrative && <ul className="project-builder-proof" aria-label="Project and builder evidence">

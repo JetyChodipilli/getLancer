@@ -20,5 +20,5 @@ test('public proof and builder portfolio keep identity, availability and sample 
  await expect(contact).toHaveAttribute('href',/^\/preview\/workspace\?view=inquiry&project=.+$/);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width+1);
  await contact.click();
- await expect(page.getByRole('dialog').getByRole('heading',{name:'Tell the builder what you need',exact:true})).toBeVisible();
+ await expect(page.getByRole('dialog').getByRole('heading',{name:'Connect with Leah Morgan',exact:true})).toBeVisible();
 });

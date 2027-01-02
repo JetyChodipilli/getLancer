@@ -1,0 +1,147 @@
+body .button.contact-action {
+  border-radius: 100px;
+  padding-inline: 22px;
+}
+body [data-slot="dialog-content"].contact-dialog {
+  --contact-gap: 16px;
+  width: min(536px, calc(100vw - 28px));
+  max-width: none;
+  max-height: calc(100dvh - 32px);
+  border: none;
+  border-radius: 24px;
+  background: var(--paper-surface);
+  color: var(--paper-ink);
+  padding: 26px 28px;
+  gap: 20px;
+  box-shadow: 0 22px 80px #101a4233;
+  grid-template-columns: minmax(0, 1fr);
+  scroll-padding: 16px;
+}
+.contact-dialog .contact-heading {
+  display: flex;
+  align-items: center;
+  padding-right: 28px;
+  gap: 14px;
+  overflow-wrap: anywhere;
+}
+.contact-heading .profile-avatar {
+  background: var(--paper-soft);
+  color: var(--paper-action);
+}
+.contact-dialog .contact-heading [data-slot="dialog-title"] {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 660;
+  letter-spacing: -.6px;
+  line-height: 1.22;
+}
+.contact-dialog .contact-heading [data-slot="dialog-description"] {
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--paper-muted);
+  margin: 5px 0 0;
+}
+.contact-dialog .contact-compose,
+.contact-dialog .contact-compose fieldset,
+.contact-dialog .contact-compose .form-field,
+.contact-dialog .contact-compose .split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--contact-gap);
+  min-width: 0;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.contact-dialog .contact-compose .split {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.contact-dialog .contact-compose .form-field { gap: 6px; }
+.contact-dialog .contact-compose .contact-description {
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+}
+.contact-dialog .contact-description :is(textarea,.field-error) {grid-column: 1 / -1;}
+.contact-dialog .contact-compose label {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  margin: 0;
+  color: var(--paper-ink);
+}
+.contact-dialog .contact-compose :is(.field-hint,.field-optional) {
+  margin: 0;
+  color: var(--paper-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.contact-dialog .contact-compose :is(select, textarea, input:not([aria-hidden])) {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  border: 1px solid var(--paper-line);
+  border-radius: 12px;
+  padding: 10px 12px;
+  color: var(--paper-ink);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+  box-shadow: none;
+  background-color: var(--paper-surface);
+}
+.contact-dialog .contact-compose select { padding-right: 30px; text-overflow: ellipsis; }
+.contact-dialog .contact-compose textarea { min-height: 112px; resize: vertical; }
+.contact-dialog .contact-compose :is(select,input,textarea):focus {
+  outline: 2px solid var(--paper-focus);
+  outline-offset: 1px;
+}
+.contact-dialog .contact-compose [aria-invalid=true] { border-color: var(--paper-danger); }
+.contact-dialog .contact-submit {
+  border-top: 1px solid var(--paper-line);
+  padding-top: var(--contact-gap);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.contact-submit p {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  font-size: 13px;
+  line-height: 1.45;
+  margin: 0;
+  color: var(--paper-muted);
+}
+.contact-submit svg {flex-shrink: 0; margin-top: 2px;}
+.contact-dialog .contact-submit .button { flex: none; margin-left: auto; border-radius: 100px; }
+@media (max-width: 540px) {
+  body [data-slot="dialog-content"].contact-dialog {
+    --contact-gap: 12px;
+    padding: 22px 18px;
+    gap: 16px;
+    border-radius: 20px;
+  }
+  .contact-dialog .contact-heading [data-slot="dialog-title"] { font-size: 18px; }
+  .contact-dialog .contact-compose :is(select,textarea,input:not([aria-hidden])) { font-size: 16px; }
+  .contact-dialog .contact-compose .split { grid-template-columns: minmax(0, 1fr); }
+  .contact-dialog .contact-submit { flex-direction: column; gap: 10px; }
+  .contact-dialog .contact-submit .button { width: 100%; }
+}
+.contact-account {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+  color: var(--paper-muted);
+  overflow-wrap: anywhere;
+}
+.contact-account strong {color: var(--paper-ink);}
+.contact-account button.link {
+  flex: none;
+  min-height: 44px;
+  color: var(--paper-action);
+  font-weight: 600;
+}

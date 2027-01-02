@@ -432,6 +432,10 @@ export default function Confirmation() {
           </>}
         </section>}
 
+        {message && kind === 'CLIENT_INQUIRY_CONFIRMATION' && <>
+          <p>Sign in with the same verified email to chat with the builder once your request clears review.</p>
+          <Link href="/workspace?tab=requests" className="button primary">View my requests</Link>
+        </>}
         {message&&kind==='PASSWORD_RESET'&&context?.used&&<Link href="/login?reset=1" className="button">Request a new password reset</Link>}
         {message&&kind==='PASSWORD_RESET'&&!context?.used&&<Link href="/login" className="button primary">Log in with your new password</Link>}
         {message&&kind==='EMAIL_VERIFICATION'&&<Link href="/workspace" className="button primary">Continue to your workspace</Link>}

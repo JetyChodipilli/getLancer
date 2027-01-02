@@ -379,3 +379,60 @@ body .gl-chat {
     }
   }
 }
+.gl-chat .gl-head .gl-avatar { margin-right: 5px; }
+.gl-chat .gl-head :is(strong, small) {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.gl-chat .gl-input:focus-within {
+  border-color: var(--paper-focus);
+  box-shadow: 0 0 0 3px var(--paper-soft);
+}
+.gl-chat .gl-input textarea:focus-visible { outline: none; }
+.gl-chat .gl-input button { min-width: 44px; min-height: 44px; border-radius: 50%; }
+.gl-chat .gl-compose > small { overflow-wrap: anywhere; }
+.gl-chat .gl-msg small { font-size: 12px; }
+.gl-brief {
+  display: block;
+  padding: 0 14px;
+  margin-bottom: 14px;
+  border-radius: 14px;
+  border: 1px solid var(--paper-line);
+  background: var(--paper-surface);
+  color: var(--paper-ink);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.gl-brief summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-weight: 600;
+  cursor: pointer;
+  color: var(--paper-action);
+}
+.gl-brief summary::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  margin-left: auto;
+  transform: rotate(45deg);
+}
+.gl-brief[open] summary::after { transform: rotate(225deg); }
+.gl-brief .gl-body { margin: 6px 0 12px; }
+.gl-terms { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+.gl-terms span {
+  font-size: 12px;
+  font-weight: 500;
+  background: var(--paper-canvas);
+  border-radius: 6px;
+  padding: 4px 8px;
+}
+@media (pointer: coarse) {
+  .gl-chat .gl-head button { min-width: 44px; min-height: 44px; }
+  .gl-chat .gl-tabs button { min-height: 44px; }
+}

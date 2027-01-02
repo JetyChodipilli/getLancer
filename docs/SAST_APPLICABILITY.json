@@ -1,6 +1,6 @@
 {
   "schema": 2,
-  "reviewedAt": "2026-12-29",
+  "reviewedAt": "2027-01-02",
   "expiresAt": "2027-01-05T00:00:00Z",
   "findings": [
     {
@@ -207,7 +207,7 @@
     },
     {
       "path": "backend/src/main/java/com/getlancer/chat/ChatController.java",
-      "sha256": "6c457f889d6922f7b8c149c9b2fa31b1af416bdc2e8ada91e92ced6c9194dec1"
+      "sha256": "399e538df9f1228bafbd776e7d4ceaf3f736d82e72e1e19d26a575a305edfea6"
     },
     {
       "path": "backend/src/main/java/com/getlancer/chat/ChatFile.java",
@@ -215,7 +215,7 @@
     },
     {
       "path": "backend/src/main/java/com/getlancer/chat/ChatService.java",
-      "sha256": "aa71d60a12202ab2a244923c05420e42f9dad5401183da307278d5c5661d3f07"
+      "sha256": "82f742c474e5c951367b28c47c85b76d35486063813a7f70c0a2195a5ab3ce5f"
     },
     {
       "path": "backend/src/main/java/com/getlancer/commerce/CommerceController.java",
@@ -451,7 +451,7 @@
     },
     {
       "path": "backend/src/main/java/com/getlancer/inquiries/ClientInquiryService.java",
-      "sha256": "519ef272bec3ccaed98f03f16567f72d6ab492e7317b0413c4b5ce0c7fc02f02"
+      "sha256": "aa5a810dbc484f1b1d09b8f2110cc8b321c8c4ccbf4f2f18f84555cb32a7a900"
     },
     {
       "path": "backend/src/main/java/com/getlancer/inquiries/InquiriesController.java",
@@ -475,7 +475,7 @@
     },
     {
       "path": "backend/src/main/java/com/getlancer/inquiries/InquiryService.java",
-      "sha256": "237eeafd5627c17789b5f16a0b5ef973311d07650971ceaa557ad96a9fcc19b6"
+      "sha256": "283a36eddcfe8a904c7764ac48759d76de506af66f842c5ea668bd8af0cf7139"
     },
     {
       "path": "backend/src/main/java/com/getlancer/jobs/Maintenance.java",
@@ -1277,7 +1277,7 @@
     },
     {
       "path": "backend/src/test/java/com/getlancer/integration/MarketplaceIntegrationTest.java",
-      "sha256": "d266c39eb8f73746f5a34e903fed03eeae05e5a93c3e2cd834090146c0889bc9"
+      "sha256": "a1bc5c54b4a73cf87d25299703d6c536e47338d5db6a6d12fae52fcc684f020f"
     },
     {
       "path": "backend/src/test/java/com/getlancer/integration/OperationsIntegrationTest.java",
