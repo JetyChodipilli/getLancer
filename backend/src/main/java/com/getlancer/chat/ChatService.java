@@ -39,16 +39,19 @@ public class ChatService {
     return user;
   }
 
-  public List<Map<String, Object>> rooms(int offset, HttpServletRequest request) {
+  public List<Map<String, Object>> rooms(int offset, UUID inquiryId, HttpServletRequest request) {
     return db.queryForList("""
         SELECT a.room,a.project,a.peer,
+          CASE WHEN i.developer_user_id<>a.actor THEN i.reference_product_id END AS "productId",
           (SELECT count(*) FROM chat_messages m WHERE m.room=a.room
              AND m.seq>coalesce(p.seen,0) AND m.author<>a.actor) AS unread
         FROM chat_access a LEFT JOIN chat_presence p ON p.actor=a.actor AND p.room=a.room
+        LEFT JOIN inquiries i ON i.id=CASE WHEN a.room LIKE 'project-%'
+            THEN substring(a.room from 9)::uuid END
         WHERE a.actor=?
-        ORDER BY coalesce((SELECT created_at FROM chat_messages WHERE room=a.room
+        ORDER BY (a.room=?) DESC,coalesce((SELECT created_at FROM chat_messages WHERE room=a.room
                            ORDER BY seq DESC LIMIT 1),a.started) DESC,a.room LIMIT 51 OFFSET ?
-        """, actor(request), Math.max(0, offset));
+        """, actor(request), "project-" + inquiryId, Math.max(0, offset));
   }
 
   @Transactional(readOnly = true)
@@ -65,6 +68,17 @@ public class ChatService {
           ON a.room=p.room AND a.actor=p.actor WHERE p.room=? AND p.actor<>?
           AND p.typing_until>clock_timestamp())
         """, Boolean.class, room, user));
+    if (room.startsWith("project-") && before == Long.MAX_VALUE) {
+      // The original brief may be longer than a chat message. Read it in place
+      // under the same membership check, never copy it into the message log.
+      var brief = db.queryForMap("""
+          SELECT i.description,i.budget_band AS "budgetBand",i.timeline_band AS "timelineBand",
+                 i.request_type AS "requestType",i.developer_user_id<>a.actor AS mine
+          FROM inquiries i JOIN chat_access a ON a.room='project-' || i.id
+          WHERE i.id=? AND a.actor=?
+          """, UUID.fromString(room.substring(8)), user);
+      return Map.of("messages", messages, "typing", typing, "brief", brief);
+    }
     return Map.of("messages", messages, "typing", typing);
   }
 

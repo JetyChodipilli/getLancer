@@ -17,7 +17,10 @@ import {
 } from 'lucide-react';
 import { accountApi, ApiError, tabHeaders } from '@/lib/api';
 
-type Room = { room: string; project: string; peer: string; unread: number };
+import ChatBrief, {type Brief} from './chat-brief';
+import {useRegisterMessaging} from './project-messaging';
+
+type Room = { productId?: string; room: string; project: string; peer: string; unread: number };
 type Message = {
   seq: number;
   mine: boolean;
@@ -28,7 +31,7 @@ type Message = {
   filename?: string;
   bytes?: number;
 };
-type History = { messages: Message[]; typing: boolean };
+type History = { brief?: Brief; messages: Message[]; typing: boolean };
 type Draft = {
   text: string;
   file?: File | { name: string; size: number; seq: number };
@@ -45,7 +48,11 @@ const denied = (e: unknown) => e instanceof ApiError && [401, 403, 404].includes
 const errorText = (e: unknown) => (e instanceof Error ? e.message : 'Please retry.');
 const blank: Draft = { text: '' };
 
-export default function ChatDock({ account }: { account: string }) {
+export default function ChatDock({ account, email = '', displayName }: { account: string; email?: string; displayName?: string }) {
+  const register = useRegisterMessaging();
+  const [requested, setRequested] = useState('');
+  const recipient = useRef<HTMLButtonElement>(null);
+  const [unavailable, setUnavailable] = useState(false);
   const [rooms, setRooms] = useState<Room[]>([]),
     [opened, setOpened] = useState<string[]>([]),
     [panel, setPanel] = useState(''),
@@ -59,6 +66,7 @@ export default function ChatDock({ account }: { account: string }) {
     [revision, setRevision] = useState(0);
   const trigger = useRef<HTMLButtonElement>(null);
   const active = rooms.find((r) => r.room === panel);
+  const activeKey = active?.room;
   const total = rooms.reduce((sum, r) => sum + Number(r.unread), 0);
   const refresh = useCallback(() => setRevision((v) => v + 1), []);
   const close = useCallback((room: string) => {
@@ -78,6 +86,23 @@ export default function ChatDock({ account }: { account: string }) {
     },
     [close, refresh],
   );
+  const open = useCallback((key: string) => {
+    setUnavailable(false);
+    setPanel(key);
+    setOpened((prev) => [key, ...prev.filter((x) => x !== key)].slice(0, 3));
+  }, []);
+  const openProject = useCallback((key: string) => {
+    setRequested(key);
+    open(key);
+    refresh();
+  }, [open, refresh]);
+  useEffect(() => {
+    register?.({email, displayName, projects: rooms.filter(r => !!r.productId), open: openProject});
+    return () => register?.(null);
+  }, [register, email, displayName, rooms, openProject]);
+  useEffect(() => {
+    if (requested && panel === requested && activeKey) recipient.current?.focus();
+  }, [requested, panel, activeKey]);
   useEffect(() => {
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
@@ -86,7 +111,8 @@ export default function ChatDock({ account }: { account: string }) {
         if (document.hidden) return;
         const result: Room[] = [];
         for (let page = 0; page < pages; page++) {
-          const list = await accountApi<Room[]>(account, base + '?offset=' + page * 50, {
+          const list = await accountApi<Room[]>(account, base + '?offset=' + page * 50 +
+            (requested ? '&inquiryId=' + encodeURIComponent(requested.slice(8)) : ''), {
             signal: controller.signal,
           });
           result.push(...list.slice(0, 50));
@@ -98,6 +124,10 @@ export default function ChatDock({ account }: { account: string }) {
         if (controller.signal.aborted) return;
         const available = new Map(result.map((r) => [r.room, r]));
         setRooms([...available.values()]);
+        if (requested && panel === requested && !available.has(requested)) {
+          setUnavailable(true);
+          setRequested('');
+        }
         setWarning('');
         setReady(true);
         setOpened((old) => old.filter((key) => available.has(key)));
@@ -123,7 +153,7 @@ export default function ChatDock({ account }: { account: string }) {
       controller.abort();
       clearTimeout(timer);
     };
-  }, [account, pages, panel, revision]);
+  }, [account, pages, panel, revision, requested]);
   useEffect(() => {
     function resume() {
       if (!document.hidden) refresh();
@@ -131,11 +161,8 @@ export default function ChatDock({ account }: { account: string }) {
     document.addEventListener('visibilitychange', resume);
     return () => document.removeEventListener('visibilitychange', resume);
   }, [refresh]);
-  function open(key: string) {
-    setPanel(key);
-    setOpened((prev) => [key, ...prev.filter((x) => x !== key)].slice(0, 3));
-  }
   function minimize() {
+    setUnavailable(false);
     setPanel('');
     trigger.current?.focus();
   }
@@ -145,6 +172,10 @@ export default function ChatDock({ account }: { account: string }) {
   async function send(key: string) {
     const d = drafts[key];
     if (!d || d.pending || (!d.text.trim() && !d.file)) return;
+    if (!globalThis.crypto?.randomUUID) {
+      update(key, {...d, error: 'Open getLancer over a secure connection to send messages.'});
+      return;
+    }
     const nonce = d.nonce || crypto.randomUUID();
     update(key, { ...d, nonce, pending: true, error: '' });
     try {
@@ -188,10 +219,13 @@ export default function ChatDock({ account }: { account: string }) {
         <section className="gl-window" aria-label={active?.peer || 'Conversations'}>
           <div className="gl-head">
             {active && (
-              <button aria-label="All conversations" onClick={() => setPanel('inbox')}>
+              <button ref={recipient} aria-label="All conversations" onClick={() => setPanel('inbox')}>
                 <ArrowLeft />
               </button>
             )}
+            {active && <span className={'gl-avatar' + (privateRoom(active) ? ' gl-lock' : '')} aria-hidden="true">
+              {privateRoom(active) ? <LockKeyhole/> : active.peer.slice(0, 1).toUpperCase()}
+            </span>}
             <div className="gl-grow">
               <strong>{active?.peer || 'Messages'}</strong>
               <small>{active ? active.project + ' · ' + refCode(active) : 'Projects and teams'}</small>
@@ -216,12 +250,15 @@ export default function ChatDock({ account }: { account: string }) {
               <X />
             </button>
           </div>
+          {unavailable && <div className="gl-fail" role="status">This chat is no longer available.</div>}
           {warning && (
             <button className="gl-fail" onClick={refresh}>
               {warning} Retry
             </button>
           )}
-          {active ? (
+          {requested && panel === requested && !active ? (
+            <div role="status" className="gl-empty">{warning ? 'Could not open the conversation.' : 'Opening conversation…'}</div>
+          ) : active ? (
             <Thread
               key={active.room}
               account={account}
@@ -327,6 +364,7 @@ function Thread({ room, account, draft, change, submit, forget, revision, refres
   const [files, setFiles] = useState(false),
     [q, setQ] = useState(''),
     [items, setItems] = useState<Message[]>([]),
+    [brief, setBrief] = useState<Brief>(),
     [typing, setTyping] = useState(false),
     [error, setError] = useState(''),
     [more, setMore] = useState(false),
@@ -363,6 +401,7 @@ function Thread({ room, account, draft, change, submit, forget, revision, refres
         });
         if (controller.signal.aborted) return;
         const page = Array.isArray(data) ? data : data.messages;
+        if (!Array.isArray(data)) setBrief(data.brief);
         setTyping(!Array.isArray(data) && data.typing);
         setItems((old) => {
           const first = page[49]?.seq;
@@ -399,7 +438,9 @@ function Thread({ room, account, draft, change, submit, forget, revision, refres
     };
   }, [source, files, path, account, room.room, room.unread, revision, forget, refresh, loading]);
   useEffect(() => {
-    if (!files && bottom.current && list.current) list.current.scrollTop = list.current.scrollHeight;
+    if (!files && bottom.current && list.current) {
+      list.current.scrollTop = items.length ? list.current.scrollHeight : 0;
+    }
   }, [items, files]);
   async function older() {
     const run = generation.current,
@@ -472,7 +513,7 @@ function Thread({ room, account, draft, change, submit, forget, revision, refres
           <FolderOpen />
           Files
         </button>
-        <span className={internal ? 'gl-private' : ''}>{internal ? 'Team only' : 'Customer chat'}</span>
+        <span className={internal ? 'gl-private' : ''}>{internal ? 'Team only' : room.room.startsWith('project-') ? 'Project chat' : 'Customer chat'}</span>
       </div>
       {files && (
         <label className="gl-search">
@@ -499,8 +540,9 @@ function Thread({ room, account, draft, change, submit, forget, revision, refres
           bottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 42;
         }}
       >
+        {!files && brief && <ChatBrief brief={brief} expanded={!items.length}/>}
         {!files && earlier}
-        {!items.length && !error && (
+        {!items.length && !error && (files || !brief) && (
           <div className="gl-empty">
             {loading
               ? 'Loading…'
@@ -516,7 +558,7 @@ function Thread({ room, account, draft, change, submit, forget, revision, refres
         {(files ? items : [...items].reverse()).map((m) => (
           <div key={m.seq} className={files ? 'gl-record' : m.mine ? 'gl-msg gl-mine' : 'gl-msg'}>
             <small>
-              {m.mine ? 'You' : m.sender} ·{' '}
+              {m.mine ? 'You' : brief ? room.peer : m.sender} ·{' '}
               {new Date(m.sent).toLocaleString(undefined, {
                 month: 'short',
                 day: 'numeric',
@@ -564,7 +606,7 @@ function Thread({ room, account, draft, change, submit, forget, revision, refres
           }}
         >
           <small aria-live="polite">
-            {typing ? 'Someone is typing…' : internal ? 'Private to this team' : 'To ' + room.peer}
+            {draft.pending ? 'Sending…' : typing ? 'Someone is typing…' : internal ? 'Private to this team' : 'To ' + room.peer}
           </small>
           {draft.error && (
             <div role="alert" className="gl-fail">
@@ -625,7 +667,7 @@ function Thread({ room, account, draft, change, submit, forget, revision, refres
               placeholder={
                 draft.file ? 'Add a caption…' : internal ? 'Write a team note…' : 'Write a message…'
               }
-              disabled={draft.pending}
+              readOnly={draft.pending}
               value={draft.text}
               onChange={(e) => edit(e.target.value)}
               onKeyDown={(e) => {

@@ -30,8 +30,8 @@ public class ChatController {
 
   @GetMapping("/rooms")
   public List<Map<String, Object>> rooms(@RequestParam(defaultValue = "0") int offset,
-      HttpServletRequest request) {
-    return service.rooms(offset, request);
+      @RequestParam(required = false) java.util.UUID inquiryId, HttpServletRequest request) {
+    return service.rooms(offset, inquiryId, request);
   }
 
   @GetMapping("/rooms/{room}")

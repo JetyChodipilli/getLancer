@@ -74,7 +74,8 @@ public class ClientInquiryService {
     return Pages.query(
         db,
         request,
-        "SELECT i.id,i.description,i.current_status AS status,i.moderation_status AS"
+        "SELECT i.id,EXISTS(SELECT 1 FROM chat_access a WHERE a.actor=?"
+            + " AND a.room='project-' || i.id) AS \"chatAvailable\",i.description,i.current_status AS status,i.moderation_status AS"
             + " \"moderationStatus\",i.budget_band AS \"budgetBand\",i.timeline_band AS"
             + " \"timelineBand\",i.updated_at AS \"updatedAt\",p.title AS"
             + " \"projectTitle\",d.display_name AS builder,EXISTS(SELECT 1 FROM reviews r WHERE"
@@ -82,7 +83,7 @@ public class ClientInquiryService {
             + " p.id=i.reference_product_id JOIN developer_profiles d ON"
             + " d.user_id=i.developer_user_id WHERE i.client_email=? ORDER BY i.updated_at"
             + " DESC,i.id",
-        user.get("email"));
+        user.get("id"), user.get("email"));
   }
 
   public Map<String, Object> detail(UUID id, HttpServletRequest request) {

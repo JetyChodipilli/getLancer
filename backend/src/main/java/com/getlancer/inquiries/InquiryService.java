@@ -164,7 +164,8 @@ public class InquiryService {
   public Map<String, Object> list(HttpServletRequest r) {
     UUID u = security.developer(r, false);
     String sql =
-        "SELECT i.id,i.client_name AS \"clientName\",i.client_email AS"
+        "SELECT i.id,EXISTS(SELECT 1 FROM chat_access a WHERE a.actor=i.developer_user_id"
+            + " AND a.room='project-' || i.id) AS \"chatAvailable\",i.client_name AS \"clientName\",i.client_email AS"
             + " \"clientEmail\",i.description,i.budget_band AS \"budgetBand\",i.timeline_band AS"
             + " \"timelineBand\",i.current_status AS status,p.title AS"
             + " \"projectTitle\",i.updated_at AS \"updatedAt\" FROM inquiries i JOIN products p ON"
